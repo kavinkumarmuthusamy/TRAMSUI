@@ -1,0 +1,397 @@
+import React from 'react';
+import {
+  CheckCircle2,
+  Keyboard,
+  Mic,
+  MicOff,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { Badge, Button } from '@/components/ui';
+import { useTranslation } from '@/hooks/useTranslation';
+import type {
+  AiActionProposalDto,
+  AiClarificationOptionDto,
+  AiProviderInfoDto,
+} from '@/types';
+
+export type VoiceOverlayPhase =
+  | 'idle'
+  | 'listening'
+  | 'thinking'
+  | 'speaking'
+  | 'confirming'
+  | 'clarifying';
+
+interface AiVoiceOverlayProps {
+  isOpen: boolean;
+  phase: VoiceOverlayPhase;
+  language: string;
+  languageOptions: ReadonlyArray<{ value: string; label: string; voiceLang: string }>;
+  onChangeLanguage: (lang: string) => void;
+  activeProvider?: AiProviderInfoDto;
+  liveTranscript: string;
+  lastUserPrompt: string;
+  lastAssistantReply: string;
+  autoSpeak: boolean;
+  onToggleAutoSpeak: () => void;
+  isListening: boolean;
+  isSpeaking: boolean;
+  voiceSupported: boolean;
+  onToggleMic: () => void;
+  onStopSpeaking: () => void;
+  onClose: () => void;
+  pendingProposal: AiActionProposalDto | null;
+  confirmingProposal: boolean;
+  onConfirmProposal: () => void;
+  onCancelProposal: () => void;
+  clarificationOptions: AiClarificationOptionDto[];
+  onSelectClarification: (value: string) => void;
+  voiceError?: string | null;
+}
+
+const WAVE_BAR_DELAYS = [0, 0.12, 0.24, 0.08, 0.32, 0.16, 0.28, 0.04, 0.2];
+
+export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
+  isOpen,
+  phase,
+  language,
+  languageOptions,
+  onChangeLanguage,
+  activeProvider,
+  liveTranscript,
+  lastUserPrompt,
+  lastAssistantReply,
+  autoSpeak,
+  onToggleAutoSpeak,
+  isListening,
+  isSpeaking,
+  voiceSupported,
+  onToggleMic,
+  onStopSpeaking,
+  onClose,
+  pendingProposal,
+  confirmingProposal,
+  onConfirmProposal,
+  onCancelProposal,
+  clarificationOptions,
+  onSelectClarification,
+  voiceError,
+}) => {
+  const { t } = useTranslation();
+
+  if (!isOpen) return null;
+
+  const statusHeadline = (() => {
+    if (confirmingProposal) return t('Executing confirmed change...');
+    if (phase === 'thinking') return t('Thinking...');
+    if (phase === 'speaking' || isSpeaking) return t('Speaking...');
+    if (pendingProposal) {
+      return pendingProposal.isDestructive
+        ? t('Say "Confirm delete" or "Cancel"')
+        : t('Say "Confirm" / "Yes" to save, or "Cancel"');
+    }
+    if (clarificationOptions.length > 0 && isListening) {
+      return t('Say "Option 1", "Option 2", or tap below');
+    }
+    if (isListening) return t('Listening...');
+    return t('Tap the orb and speak in English, Tamil, Hindi or Tanglish');
+  })();
+
+  const orbClass =
+    phase === 'speaking' || isSpeaking
+      ? 'trams-siri-orb-speaking scale-105'
+      : isListening
+        ? 'trams-siri-orb trams-siri-orb-listening scale-110'
+        : phase === 'thinking'
+          ? 'trams-siri-orb trams-siri-orb-listening opacity-90'
+          : 'trams-siri-orb opacity-85 hover:opacity-100';
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('TRAMS AI Voice Studio')}
+      className="fixed inset-0 z-50 flex flex-col justify-between bg-slate-950/92 backdrop-blur-2xl text-white p-4 sm:p-6 overflow-y-auto"
+    >
+      {/* Top Bar */}
+      <div className="max-w-4xl w-full mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-full trams-siri-orb flex items-center justify-center shadow-lg">
+            <Sparkles className="w-4 h-4 text-white" />
+          </div>
+          <div>
+            <p className="text-sm font-bold tracking-tight flex items-center gap-2">
+              <span>TRAMS AI Live</span>
+              {activeProvider && (
+                <span className="px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-mono font-medium text-cyan-200">
+                  {activeProvider.displayName}
+                </span>
+              )}
+            </p>
+            <p className="text-[11px] text-slate-300">
+              {t('Apple Siri & Gemini-style hands-free voice workspace')}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label={t('Voice language')}
+            value={language}
+            onChange={(e) => onChangeLanguage(e.target.value)}
+            className="px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+          >
+            {languageOptions.map((opt) => (
+              <option key={opt.value} value={opt.value} className="bg-slate-900 text-white">
+                {opt.label}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={onToggleAutoSpeak}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
+              autoSpeak
+                ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
+                : 'bg-white/10 border-white/20 text-slate-300'
+            }`}
+          >
+            {autoSpeak ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            {autoSpeak ? t('Voice Replies On') : t('Muted')}
+          </button>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('Close voice mode')}
+            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 inline-flex items-center justify-center text-white transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Center Interactive Orb + Captions + Voice Confirmation Card */}
+      <div className="max-w-2xl w-full mx-auto my-6 flex flex-col items-center text-center space-y-6">
+        <div className="relative flex items-center justify-center">
+          {/* Outer atmospheric glow */}
+          <div
+            aria-hidden="true"
+            className={`absolute w-52 h-52 sm:w-64 sm:h-64 rounded-full blur-3xl transition-all duration-500 pointer-events-none ${
+              isSpeaking
+                ? 'bg-emerald-500/35 scale-110'
+                : isListening
+                  ? 'bg-cyan-500/40 scale-110'
+                  : 'bg-indigo-500/25 scale-95'
+            }`}
+          />
+
+          <button
+            type="button"
+            onClick={isSpeaking ? onStopSpeaking : onToggleMic}
+            disabled={!voiceSupported || confirmingProposal || phase === 'thinking'}
+            aria-label={isListening ? t('Stop listening') : t('Start listening')}
+            className={`relative w-32 h-32 sm:w-40 sm:h-40 rounded-full flex items-center justify-center shadow-[0_0_60px_rgba(34,211,238,0.45)] transition-all duration-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300 ${orbClass}`}
+          >
+            <span className="w-24 h-24 sm:w-30 sm:h-30 rounded-full bg-slate-950/55 backdrop-blur-md border border-white/25 flex flex-col items-center justify-center gap-1.5">
+              {isSpeaking ? (
+                <Volume2 className="w-8 h-8 text-emerald-300 animate-pulse" />
+              ) : isListening ? (
+                <Mic className="w-8 h-8 text-cyan-200" />
+              ) : (
+                <Mic className="w-8 h-8 text-white/90" />
+              )}
+              <span className="text-[10px] font-semibold uppercase tracking-widest text-white/80">
+                {isSpeaking ? t('Tap to interrupt') : isListening ? t('Tap to stop') : t('Tap to talk')}
+              </span>
+            </span>
+          </button>
+        </div>
+
+        {/* Equalizer Wave Bars */}
+        <div className="h-8 flex items-center justify-center gap-1.5" aria-hidden="true">
+          {WAVE_BAR_DELAYS.map((delay, idx) => (
+            <span
+              key={idx}
+              style={
+                isListening || isSpeaking || phase === 'thinking'
+                  ? { animationDelay: `${delay}s` }
+                  : undefined
+              }
+              className={`w-1.5 rounded-full transition-all duration-200 ${
+                isListening || isSpeaking || phase === 'thinking'
+                  ? 'h-7 trams-wave-bar bg-gradient-to-t from-cyan-400 via-blue-400 to-purple-400'
+                  : 'h-2 bg-white/25'
+              }`}
+            />
+          ))}
+        </div>
+
+        <div className="space-y-2 w-full">
+          <p className="text-sm font-semibold text-cyan-200 tracking-wide">{statusHeadline}</p>
+
+          {(liveTranscript || lastUserPrompt) && (
+            <div className="rounded-2xl bg-white/8 border border-white/15 px-4 py-3 text-base sm:text-lg font-medium text-white backdrop-blur-md">
+              “{liveTranscript || lastUserPrompt}”
+            </div>
+          )}
+
+          {voiceError && (
+            <p className="text-xs text-rose-300 bg-rose-500/15 border border-rose-400/30 rounded-xl px-3 py-2">
+              {voiceError}
+            </p>
+          )}
+        </div>
+
+        {/* Voice Confirmation Card inside Overlay */}
+        {pendingProposal && (
+          <div
+            className={`w-full text-left rounded-2xl border p-4 sm:p-5 backdrop-blur-xl space-y-3 ${
+              pendingProposal.isDestructive
+                ? 'bg-rose-950/60 border-rose-400/50'
+                : 'bg-slate-900/90 border-cyan-400/45'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Badge color={pendingProposal.isDestructive ? 'red' : 'blue'}>
+                  {pendingProposal.isDestructive ? 'Voice Destructive Confirm' : 'Voice Confirmation'}
+                </Badge>
+                <span className="text-xs text-slate-300 font-mono">
+                  {pendingProposal.companyName} · {pendingProposal.recordLabel}
+                </span>
+              </div>
+              {isListening && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  {t('Listening for voice command...')}
+                </span>
+              )}
+            </div>
+
+            <p className="text-sm font-semibold text-white">{pendingProposal.summary}</p>
+
+            {pendingProposal.changes.length > 0 && (
+              <div className="rounded-xl border border-white/15 bg-black/30 overflow-hidden text-xs">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-white/10 text-slate-300">
+                      <th className="py-1.5 px-3">{t('Field')}</th>
+                      <th className="py-1.5 px-3">{t('Before')}</th>
+                      <th className="py-1.5 px-3">{t('After')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/10">
+                    {pendingProposal.changes.map((c, idx) => (
+                      <tr key={idx}>
+                        <td className="py-1.5 px-3 font-medium text-slate-200">{c.field}</td>
+                        <td className="py-1.5 px-3 text-slate-400">{c.before ?? '-'}</td>
+                        <td className="py-1.5 px-3 font-semibold text-cyan-300">{c.after ?? '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <p className="text-[11px] text-slate-300">
+                {pendingProposal.isDestructive
+                  ? t('Say "Confirm delete" or tap Confirm Delete below')
+                  : t('Say "Confirm" / "Yes" / "Seri" to save, or "Cancel" / "Venaam"')}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button size="sm" variant="secondary" disabled={confirmingProposal} onClick={onCancelProposal}>
+                  <XCircle className="w-3.5 h-3.5" />
+                  {t('Cancel')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant={pendingProposal.isDestructive ? 'danger' : 'primary'}
+                  isLoading={confirmingProposal}
+                  onClick={onConfirmProposal}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {pendingProposal.isDestructive ? t('Confirm Delete') : t('Confirm & Save')}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Voice Clarification Chips */}
+        {clarificationOptions.length > 0 && !pendingProposal && (
+          <div className="w-full text-left rounded-2xl border border-white/15 bg-white/8 p-4 space-y-2.5">
+            <p className="text-xs font-semibold text-cyan-200">
+              {t('Select an option by tapping or saying "Option 1", "Option 2"...')}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {clarificationOptions.map((opt, idx) => (
+                <button
+                  key={`${opt.value}-${idx}`}
+                  type="button"
+                  onClick={() => onSelectClarification(opt.value)}
+                  className="px-3 py-2 rounded-xl border border-cyan-400/35 bg-cyan-500/15 hover:bg-cyan-500/30 text-xs font-semibold text-white text-left transition-colors"
+                >
+                  <span className="text-cyan-300 mr-1.5 font-mono">#{idx + 1}</span>
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Assistant Reply Caption */}
+        {lastAssistantReply && !pendingProposal && (
+          <div className="w-full text-left rounded-2xl bg-white/6 border border-white/12 px-4 py-3.5 text-sm text-slate-100 leading-relaxed max-h-44 overflow-y-auto whitespace-pre-wrap">
+            {lastAssistantReply}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Controls */}
+      <div className="max-w-2xl w-full mx-auto flex flex-wrap items-center justify-center gap-3 pb-1">
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition-colors"
+        >
+          <Keyboard className="w-4 h-4" />
+          {t('Switch to Keyboard Chat')}
+        </button>
+
+        {voiceSupported && (
+          <button
+            type="button"
+            onClick={onToggleMic}
+            disabled={confirmingProposal || phase === 'thinking'}
+            className={`inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-semibold border transition-colors ${
+              isListening
+                ? 'bg-rose-500/85 hover:bg-rose-500 border-rose-300/40 text-white'
+                : 'bg-cyan-500 hover:bg-cyan-400 border-cyan-300/50 text-slate-950'
+            }`}
+          >
+            {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+            {isListening ? t('Stop Mic') : t('Speak Again')}
+          </button>
+        )}
+
+        {isSpeaking && (
+          <button
+            type="button"
+            onClick={onStopSpeaking}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-xs font-semibold text-amber-200 transition-colors"
+          >
+            <VolumeX className="w-4 h-4" />
+            {t('Mute Reply')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};

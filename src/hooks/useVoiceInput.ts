@@ -41,6 +41,8 @@ function getSpeechRecognitionCtor(): SpeechCtor | null {
 
 export interface UseVoiceInputOptions {
   onResult: (transcript: string) => void;
+  onInterim?: (transcript: string) => void;
+  interimResults?: boolean;
   langOverride?: string;
 }
 
@@ -69,13 +71,20 @@ export function applyVoiceTranscriptToElement(
   el.focus();
 }
 
-export function useVoiceInput({ onResult, langOverride }: UseVoiceInputOptions) {
+export function useVoiceInput({
+  onResult,
+  onInterim,
+  interimResults = false,
+  langOverride,
+}: UseVoiceInputOptions) {
   const resolvedSpeechLang = usePreferencesStore((s) => s.resolvedSpeechLang);
   const [isListening, setIsListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const onResultRef = useRef(onResult);
+  const onInterimRef = useRef(onInterim);
   onResultRef.current = onResult;
+  onInterimRef.current = onInterim;
 
   const isSupported = Boolean(getSpeechRecognitionCtor());
 
@@ -112,21 +121,34 @@ export function useVoiceInput({ onResult, langOverride }: UseVoiceInputOptions) 
     const recognition = new Ctor();
     recognition.lang = langOverride || resolvedSpeechLang();
     recognition.continuous = false;
-    recognition.interimResults = false;
+    recognition.interimResults = interimResults;
     recognition.maxAlternatives = 1;
 
     recognition.onresult = (event) => {
       if (recognitionRef.current !== recognition) return;
-      const segments: string[] = [];
+      const finalSegments: string[] = [];
+      const liveSegments: string[] = [];
       for (let i = 0; i < event.results.length; i += 1) {
         const res = event.results[i];
-        if (res?.[0]?.transcript) {
-          segments.push(res[0].transcript);
+        const text = res?.[0]?.transcript || '';
+        if (text) {
+          liveSegments.push(text);
+          if (res.isFinal) {
+            finalSegments.push(text);
+          }
         }
       }
-      const combined = segments.join(' ').trim();
-      if (combined) {
-        onResultRef.current(combined);
+
+      const liveText = liveSegments.join(' ').trim();
+      if (interimResults && liveText && onInterimRef.current) {
+        onInterimRef.current(liveText);
+      }
+
+      const finalText = finalSegments.join(' ').trim();
+      if (finalText) {
+        onResultRef.current(finalText);
+      } else if (!interimResults && liveText) {
+        onResultRef.current(liveText);
       }
     };
 
@@ -151,7 +173,7 @@ export function useVoiceInput({ onResult, langOverride }: UseVoiceInputOptions) 
     } catch {
       setIsListening(false);
     }
-  }, [langOverride, resolvedSpeechLang]);
+  }, [interimResults, langOverride, resolvedSpeechLang]);
 
   const toggleListening = useCallback(() => {
     if (isListening) {

@@ -1024,6 +1024,81 @@
   animation: tramsBrandSheen 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes tramsOrbSpin {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.06);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes tramsOrbMorph {
+  0%,
+  100% {
+    border-radius: 48% 52% 55% 45% / 45% 50% 50% 55%;
+  }
+  33% {
+    border-radius: 56% 44% 48% 52% / 53% 44% 56% 47%;
+  }
+  66% {
+    border-radius: 44% 56% 52% 48% / 48% 58% 42% 52%;
+  }
+}
+
+@keyframes tramsWaveBar {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.trams-siri-orb {
+  background: conic-gradient(
+    from 0deg,
+    #22d3ee,
+    #3b82f6,
+    #8b5cf6,
+    #ec4899,
+    #06b6d4,
+    #22d3ee
+  );
+  animation:
+    tramsOrbSpin 7s linear infinite,
+    tramsOrbMorph 5.5s ease-in-out infinite;
+}
+
+.trams-siri-orb-listening {
+  animation:
+    tramsOrbSpin 2.6s linear infinite,
+    tramsOrbMorph 2.4s ease-in-out infinite;
+}
+
+.trams-siri-orb-speaking {
+  background: conic-gradient(
+    from 0deg,
+    #34d399,
+    #06b6d4,
+    #6366f1,
+    #a855f7,
+    #34d399
+  );
+  animation:
+    tramsOrbSpin 3.4s linear infinite,
+    tramsOrbMorph 3s ease-in-out infinite;
+}
+
+.trams-wave-bar {
+  transform-origin: center;
+  animation: tramsWaveBar 0.9s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .trams-route-dash,
   .trams-comet-stream,
@@ -1032,7 +1107,11 @@
   .trams-beacon-ripple,
   .trams-glass-shimmer,
   .trams-brand-halo,
-  .trams-brand-sheen {
+  .trams-brand-sheen,
+  .trams-siri-orb,
+  .trams-siri-orb-listening,
+  .trams-siri-orb-speaking,
+  .trams-wave-bar {
     animation: none !important;
   }
 }

@@ -1,28 +1,28 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
+  BarChart3,
   BookOpen,
-  Bot,
   Camera,
   CheckCircle2,
   FileText,
-  Gauge,
   Globe,
   Lock,
   MessageSquarePlus,
   Mic,
   MicOff,
+  PanelLeftClose,
+  PanelLeftOpen,
   Send,
   ShieldAlert,
   Sparkles,
   ThumbsDown,
   ThumbsUp,
   Trash2,
-  Upload,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
-import { PageHeader } from '@/components/common';
-import { Badge, Button, Card, Tabs } from '@/components/ui';
+import { Badge, Button } from '@/components/ui';
 import {
   useAuth,
   usePermissions,
@@ -45,7 +45,14 @@ import type {
   VehicleDto,
 } from '@/types';
 import { extractErrorMessage } from '@/utils';
+import { AiMeterPhotoModal } from './AiMeterPhotoModal';
 import { AiUsageAndGovernanceTab } from './AiUsageAndGovernanceTab';
+import { AiVoiceOverlay, type VoiceOverlayPhase } from './AiVoiceOverlay';
+import {
+  matchClarificationOptionByVoice,
+  parseVoiceDecision,
+  useAiVoiceSpeech,
+} from './useAiVoiceAssistant';
 
 interface UiChatMessage extends AiMessageDto {
   citations?: AiRagCitationDto[];
@@ -61,20 +68,28 @@ const LANGUAGE_OPTIONS = [
   { value: 'hi', label: 'हिन्दी (Hindi)', voiceLang: 'hi-IN' },
 ] as const;
 
-const METER_KIND_OPTIONS = [
-  { value: 'auto', label: 'Auto Detect (Meter / Bill)' },
-  { value: 'odometer', label: 'Odometer (KM)' },
-  { value: 'hour_meter', label: 'Hour Meter (Hours)' },
-  { value: 'fuel_gauge', label: 'Fuel Gauge (%)' },
-  { value: 'expense_bill', label: 'Expense Bill / Receipt' },
+const STARTER_CARDS = [
+  {
+    title: 'Tanglish Expense Query',
+    prompt: 'Nethu vehicle expense evlo?',
+    badge: 'Tanglish',
+  },
+  {
+    title: 'Update Expense (Preview + Voice Confirm)',
+    prompt: "Change yesterday's diesel expense to 2500",
+    badge: 'RBAC Safe',
+  },
+  {
+    title: 'Fleet & Meter Telemetry',
+    prompt: 'Show active vehicles and latest meter readings',
+    badge: 'Live Tools',
+  },
+  {
+    title: 'Tamil Operations Check',
+    prompt: 'இன்று உள்ள job summary சொல்லு',
+    badge: 'தமிழ்',
+  },
 ] as const;
-
-const SAMPLE_PROMPTS = [
-  'Nethu vehicle expense evlo?',
-  'Show active vehicles and latest meter readings',
-  "Change yesterday's diesel expense to 2500",
-  'இன்று உள்ள job summary சொல்லு',
-];
 
 export const AiAssistantPage: React.FC = () => {
   const { t } = useTranslation();
@@ -91,12 +106,14 @@ export const AiAssistantPage: React.FC = () => {
   const canViewAudit = canAccessAny(['ai_usage', 'audit_logs', 'data_audits']);
 
   const [activeTab, setActiveTab] = useState<'chat' | 'usage'>('chat');
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
 
-  // Providers & options
+  // Providers & studio options
   const [providers, setProviders] = useState<AiProviderInfoDto[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<string>('gemini');
   const [language, setLanguage] = useState<string>('tanglish');
   const [useRag, setUseRag] = useState<boolean>(true);
+  const [autoSpeak, setAutoSpeak] = useState<boolean>(true);
 
   // Conversations & chat state
   const [conversations, setConversations] = useState<AiConversationDto[]>([]);
@@ -115,6 +132,15 @@ export const AiAssistantPage: React.FC = () => {
     text: string;
   } | null>(null);
 
+  // Siri / Gemini Live Voice studio state
+  const [voiceOverlayOpen, setVoiceOverlayOpen] = useState<boolean>(false);
+  const [voicePhase, setVoicePhase] = useState<VoiceOverlayPhase>('idle');
+  const [liveTranscript, setLiveTranscript] = useState<string>('');
+  const [lastVoicePrompt, setLastVoicePrompt] = useState<string>('');
+  const [lastVoiceReply, setLastVoiceReply] = useState<string>('');
+  const [voiceConfirmArmed, setVoiceConfirmArmed] = useState<boolean>(false);
+  const [speakingMessageId, setSpeakingMessageId] = useState<number | null>(null);
+
   // Feedback composer per assistant message
   const [feedbackTarget, setFeedbackTarget] = useState<{
     messageId: number;
@@ -125,8 +151,8 @@ export const AiAssistantPage: React.FC = () => {
   const [correctionText, setCorrectionText] = useState<string>('');
   const [submittingFeedback, setSubmittingFeedback] = useState<boolean>(false);
 
-  // Meter photo upload & review panel
-  const [showMeterPanel, setShowMeterPanel] = useState<boolean>(false);
+  // Meter photo modal state
+  const [meterModalOpen, setMeterModalOpen] = useState<boolean>(false);
   const [meterKind, setMeterKind] = useState<string>('auto');
   const [meterVehicleHint, setMeterVehicleHint] = useState<string>('');
   const [analyzingPhoto, setAnalyzingPhoto] = useState<boolean>(false);
@@ -137,37 +163,79 @@ export const AiAssistantPage: React.FC = () => {
   // Human-editable meter review fields (never auto-saved!)
   const [reviewVehicleId, setReviewVehicleId] = useState<string>('');
   const [reviewReading, setReviewReading] = useState<string>('');
-  const [reviewTargetAction, setReviewTargetAction] = useState<'update_vehicle_meter_reading' | 'create_maintenance_reading'>(
-    'update_vehicle_meter_reading'
-  );
+  const [reviewTargetAction, setReviewTargetAction] = useState<
+    'update_vehicle_meter_reading' | 'create_maintenance_reading'
+  >('update_vehicle_meter_reading');
   const [reviewMaintenanceTypeId, setReviewMaintenanceTypeId] = useState<string>('');
   const [reviewServiceDate, setReviewServiceDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [reviewNextReading, setReviewNextReading] = useState<string>('');
   const [reviewNotes, setReviewNotes] = useState<string>('');
   const [preparingMeterSave, setPreparingMeterSave] = useState<boolean>(false);
 
-  // Reference lookups for meter review dropdowns
+  // Reference lookups
   const [vehicles, setVehicles] = useState<VehicleDto[]>([]);
   const [maintenanceTypes, setMaintenanceTypes] = useState<MaintenanceTypeDto[]>([]);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const voiceLang = useMemo(
     () => LANGUAGE_OPTIONS.find((l) => l.value === language)?.voiceLang || 'en-IN',
     [language]
   );
 
-  const { isSupported: voiceSupported, isListening, toggleListening } = useVoiceInput({
+  const { isTtsSupported, isSpeaking, speak, stopSpeaking } = useAiVoiceSpeech();
+
+  // Keep fresh refs for async speech callbacks
+  const activeProposalRef = useRef<AiActionProposalDto | null>(null);
+  activeProposalRef.current = activeProposal;
+  const voiceOverlayOpenRef = useRef<boolean>(false);
+  voiceOverlayOpenRef.current = voiceOverlayOpen;
+  const voiceConfirmArmedRef = useRef<boolean>(false);
+  voiceConfirmArmedRef.current = voiceConfirmArmed;
+  const latestClarificationsRef = useRef<AiClarificationOptionDto[]>([]);
+  const latestAssistantClarifications = useMemo(() => {
+    const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+    return lastAssistant?.clarificationOptions ?? [];
+  }, [messages]);
+  latestClarificationsRef.current = latestAssistantClarifications;
+
+  const {
+    isSupported: dictateSupported,
+    isListening: isDictating,
+    toggleListening: toggleDictateMic,
+  } = useVoiceInput({
     langOverride: voiceLang,
     onResult: (transcript) => {
       setInputText((prev) => (prev.trim() ? `${prev.trim()} ${transcript.trim()}` : transcript.trim()));
     },
   });
 
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, activeProposal]);
+  const voiceConfirmStartRef = useRef<() => void>(() => undefined);
+
+  const speakProposalAndArmVoice = useCallback(
+    (proposal: AiActionProposalDto, spokenConfirmMode: boolean) => {
+      if (!spokenConfirmMode && !autoSpeak) return;
+
+      const diffDetails = proposal.changes
+        .slice(0, 2)
+        .map((c) => `${c.field} from ${c.before ?? 'unset'} to ${c.after ?? 'unset'}`)
+        .join(', ');
+
+      const promptHint = proposal.isDestructive
+        ? 'Say Confirm delete to proceed, or say Cancel.'
+        : 'Say Confirm or Yes to save, or say Cancel.';
+
+      const script = `Confirmation required for ${proposal.companyName}. ${proposal.summary}. ${diffDetails}. ${promptHint}`;
+      setVoicePhase('confirming');
+      speak(script, voiceLang, () => {
+        setVoicePhase(activeProposalRef.current ? 'confirming' : 'idle');
+        if (activeProposalRef.current && (voiceOverlayOpenRef.current || voiceConfirmArmedRef.current)) {
+          voiceConfirmStartRef.current();
+        }
+      });
+    },
+    [autoSpeak, speak, voiceLang]
+  );
 
   const loadInitial = useCallback(async () => {
     setLoadingConvos(true);
@@ -184,15 +252,9 @@ export const AiAssistantPage: React.FC = () => {
         const firstEnabled = provList.value.find((p) => p.enabled);
         if (firstEnabled) setSelectedProvider(firstEnabled.providerKey);
       }
-      if (convoList.status === 'fulfilled') {
-        setConversations(convoList.value);
-      }
-      if (vehRes.status === 'fulfilled') {
-        setVehicles(vehRes.value.items || []);
-      }
-      if (maintRes.status === 'fulfilled') {
-        setMaintenanceTypes(maintRes.value.items || []);
-      }
+      if (convoList.status === 'fulfilled') setConversations(convoList.value);
+      if (vehRes.status === 'fulfilled') setVehicles(vehRes.value.items || []);
+      if (maintRes.status === 'fulfilled') setMaintenanceTypes(maintRes.value.items || []);
     } catch (err) {
       setChatError(extractErrorMessage(err, 'Failed to initialize TRAMS AI.'));
     } finally {
@@ -204,11 +266,334 @@ export const AiAssistantPage: React.FC = () => {
     void loadInitial();
   }, [loadInitial, activeTenantId]);
 
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, activeProposal, sending]);
+
+  const sendMessageText = useCallback(
+    async (textOverride?: string, opts?: { fromVoice?: boolean }) => {
+      const trimmed = (textOverride ?? inputText).trim();
+      if (!trimmed || sending) return;
+
+      const fromVoice = Boolean(opts?.fromVoice);
+      const currentProviderInfo = providers.find((p) => p.providerKey === selectedProvider);
+      if (providers.length > 0 && currentProviderInfo && !currentProviderInfo.enabled) {
+        const msg =
+          currentProviderInfo.reason ||
+          `${currentProviderInfo.displayName} is disabled until its API key is configured.`;
+        toast.error(msg);
+        if (fromVoice) {
+          setVoicePhase('speaking');
+          speak(msg, voiceLang, () => setVoicePhase('idle'));
+        }
+        return;
+      }
+
+      setSending(true);
+      setChatError(null);
+      setLastExecutionResult(null);
+      if (fromVoice) {
+        setVoicePhase('thinking');
+        setLastVoicePrompt(trimmed);
+      }
+
+      const optimisticId = -Date.now();
+      const optimisticUserMsg: UiChatMessage = {
+        messageId: optimisticId,
+        conversationId: activeConversationId ?? 0,
+        role: 'user',
+        content: trimmed,
+        language,
+        createdAt: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, optimisticUserMsg]);
+      if (!textOverride) setInputText('');
+
+      try {
+        const apiResp = await aiService.chat({
+          conversationId: activeConversationId,
+          message: trimmed,
+          language,
+          preferredProvider: selectedProvider,
+          mediaAssetId: attachedMediaId,
+          useRag,
+        });
+
+        const data = apiResp.data;
+        if (!apiResp.success || !data) {
+          throw new Error(apiResp.message || 'AI chat request failed.');
+        }
+
+        setActiveConversationId(data.conversationId);
+        setAttachedMediaId(null);
+
+        const assistantMsg: UiChatMessage = {
+          messageId: data.messageId,
+          conversationId: data.conversationId,
+          role: 'assistant',
+          content: data.reply,
+          language: data.detectedLanguage || language,
+          providerKey: data.providerKey,
+          modelName: data.modelName,
+          createdAt: new Date().toISOString(),
+          citations: data.citations || [],
+          clarificationOptions: data.clarificationOptions || [],
+          usage: data.usage ?? null,
+          injectionWarning: data.injectionWarning ?? null,
+        };
+
+        setMessages((prev) => [
+          ...prev.map((m) =>
+            m.messageId === optimisticId ? { ...m, conversationId: data.conversationId } : m
+          ),
+          assistantMsg,
+        ]);
+
+        if (fromVoice || autoSpeak) {
+          setLastVoiceReply(data.reply);
+        }
+
+        if (data.proposedAction) {
+          setActiveProposal(data.proposedAction);
+          setVoiceConfirmArmed(fromVoice);
+          if (fromVoice || autoSpeak) {
+            speakProposalAndArmVoice(data.proposedAction, fromVoice);
+          }
+        } else if (data.clarificationOptions.length > 0) {
+          if (fromVoice || autoSpeak) {
+            const optionNames = data.clarificationOptions
+              .slice(0, 3)
+              .map((o, i) => `Option ${i + 1}: ${o.label}`)
+              .join('. ');
+            setVoicePhase('speaking');
+            speak(`${data.reply}. ${optionNames}`, voiceLang, () => {
+              setVoicePhase('clarifying');
+              if (voiceOverlayOpenRef.current) voiceConfirmStartRef.current();
+            });
+          }
+        } else if (fromVoice || autoSpeak) {
+          setVoicePhase('speaking');
+          setSpeakingMessageId(assistantMsg.messageId);
+          speak(data.reply, voiceLang, () => {
+            setSpeakingMessageId(null);
+            setVoicePhase('idle');
+          });
+        }
+
+        void aiService.listConversations().then(setConversations).catch(() => undefined);
+      } catch (err) {
+        const msg = extractErrorMessage(err, 'TRAMS AI could not process your request.');
+        setChatError(msg);
+        toast.error(msg);
+        if (fromVoice) {
+          setVoicePhase('speaking');
+          speak(msg, voiceLang, () => setVoicePhase('idle'));
+        }
+      } finally {
+        setSending(false);
+      }
+    },
+    [
+      activeConversationId,
+      attachedMediaId,
+      autoSpeak,
+      inputText,
+      language,
+      providers,
+      selectedProvider,
+      sending,
+      speak,
+      speakProposalAndArmVoice,
+      toast,
+      useRag,
+      voiceLang,
+    ]
+  );
+
+  const handleConfirmProposal = useCallback(
+    async (opts?: { fromVoice?: boolean }) => {
+      const proposal = activeProposalRef.current;
+      if (!proposal || !proposal.confirmationToken || confirmingProposal) return;
+
+      setConfirmingProposal(true);
+      setVoiceConfirmArmed(false);
+      stopSpeaking();
+
+      try {
+        const res = await aiService.confirmAction(proposal.proposalId, proposal.confirmationToken);
+        const outcomeMsg = res.data?.message || res.message || 'Action confirmed and executed.';
+        setLastExecutionResult({ ok: true, text: outcomeMsg });
+        setActiveProposal(null);
+        setMessages((prev) => [
+          ...prev,
+          {
+            messageId: -Date.now(),
+            conversationId: activeConversationId ?? proposal.conversationId,
+            role: 'assistant',
+            content: `Confirmed & executed: ${outcomeMsg}`,
+            language,
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+        toast.success(outcomeMsg);
+        if (opts?.fromVoice || voiceOverlayOpenRef.current || autoSpeak) {
+          setLastVoiceReply(outcomeMsg);
+          setVoicePhase('speaking');
+          speak(`Done. ${outcomeMsg}`, voiceLang, () => setVoicePhase('idle'));
+        }
+      } catch (err) {
+        const errMsg = extractErrorMessage(err, 'Confirmation failed.');
+        setLastExecutionResult({ ok: false, text: errMsg });
+        toast.error(errMsg);
+        if (opts?.fromVoice || voiceOverlayOpenRef.current) {
+          setVoicePhase('speaking');
+          speak(errMsg, voiceLang, () => setVoicePhase('idle'));
+        }
+      } finally {
+        setConfirmingProposal(false);
+      }
+    },
+    [activeConversationId, autoSpeak, confirmingProposal, language, speak, stopSpeaking, toast, voiceLang]
+  );
+
+  const handleCancelProposal = useCallback(
+    async (opts?: { fromVoice?: boolean }) => {
+      const proposal = activeProposalRef.current;
+      if (!proposal || confirmingProposal) return;
+
+      setVoiceConfirmArmed(false);
+      stopSpeaking();
+
+      try {
+        await aiService.cancelAction(proposal.proposalId);
+        const cancelText = 'Action cancelled. No records were changed.';
+        setLastExecutionResult({ ok: false, text: cancelText });
+        setActiveProposal(null);
+        toast.info('Action cancelled.');
+        if (opts?.fromVoice || voiceOverlayOpenRef.current || autoSpeak) {
+          setLastVoiceReply(cancelText);
+          setVoicePhase('speaking');
+          speak(cancelText, voiceLang, () => setVoicePhase('idle'));
+        }
+      } catch (err) {
+        toast.error(extractErrorMessage(err, 'Unable to cancel proposal.'));
+      }
+    },
+    [autoSpeak, confirmingProposal, speak, stopSpeaking, toast, voiceLang]
+  );
+
+  const handleLiveVoiceResult = useCallback(
+    (finalSpoken: string) => {
+      const trimmed = finalSpoken.trim();
+      if (!trimmed) return;
+      setLiveTranscript('');
+
+      // 1. Voice-to-Confirm when a write proposal is waiting
+      const pending = activeProposalRef.current;
+      if (pending) {
+        const decision = parseVoiceDecision(trimmed, pending.isDestructive);
+        if (decision === 'confirm') {
+          setLastVoicePrompt(trimmed);
+          void handleConfirmProposal({ fromVoice: true });
+          return;
+        }
+        if (decision === 'cancel') {
+          setLastVoicePrompt(trimmed);
+          void handleCancelProposal({ fromVoice: true });
+          return;
+        }
+
+        if (voiceOverlayOpenRef.current || voiceConfirmArmedRef.current) {
+          const hint = pending.isDestructive
+            ? 'For safety, say "Confirm delete" to delete this record, or say "Cancel".'
+            : 'Please say "Confirm" or "Yes" to save the previewed change, or say "Cancel".';
+          setVoicePhase('speaking');
+          speak(hint, voiceLang, () => {
+            setVoicePhase('confirming');
+            voiceConfirmStartRef.current();
+          });
+          return;
+        }
+      }
+
+      // 2. Voice selection for Clarification Chips
+      const clarOpts = latestClarificationsRef.current;
+      if (clarOpts.length > 0 && voiceOverlayOpenRef.current) {
+        const matched = matchClarificationOptionByVoice(trimmed, clarOpts);
+        if (matched) {
+          void sendMessageText(matched.value, { fromVoice: true });
+          return;
+        }
+      }
+
+      // 3. Normal Voice Query
+      void sendMessageText(trimmed, { fromVoice: true });
+    },
+    [handleCancelProposal, handleConfirmProposal, sendMessageText, speak, voiceLang]
+  );
+
+  const {
+    isSupported: liveVoiceSupported,
+    isListening: isLiveListening,
+    error: liveVoiceError,
+    startListening: startLiveVoice,
+    stopListening: stopLiveVoice,
+    toggleListening: toggleLiveVoice,
+  } = useVoiceInput({
+    langOverride: voiceLang,
+    interimResults: true,
+    onInterim: (interim) => setLiveTranscript(interim),
+    onResult: handleLiveVoiceResult,
+  });
+
+  voiceConfirmStartRef.current = startLiveVoice;
+
+  const openSiriVoiceStudio = () => {
+    stopSpeaking();
+    setVoiceOverlayOpen(true);
+    setLiveTranscript('');
+    if (activeProposal) {
+      setVoiceConfirmArmed(true);
+      speakProposalAndArmVoice(activeProposal, true);
+    } else if (liveVoiceSupported) {
+      setVoicePhase('listening');
+      startLiveVoice();
+    } else {
+      setVoicePhase('idle');
+    }
+  };
+
+  const closeSiriVoiceStudio = () => {
+    stopLiveVoice();
+    stopSpeaking();
+    setVoiceOverlayOpen(false);
+    setVoiceConfirmArmed(false);
+    setVoicePhase('idle');
+    setLiveTranscript('');
+  };
+
+  const handleToggleInlineVoiceConfirm = () => {
+    if (!activeProposal) return;
+    if (isLiveListening && voiceConfirmArmed) {
+      setVoiceConfirmArmed(false);
+      stopLiveVoice();
+      return;
+    }
+    setVoiceConfirmArmed(true);
+    if (autoSpeak) {
+      speakProposalAndArmVoice(activeProposal, true);
+    } else {
+      startLiveVoice();
+    }
+  };
+
   const handleSelectConversation = async (conversationId: number) => {
     setActiveConversationId(conversationId);
     setActiveProposal(null);
+    setVoiceConfirmArmed(false);
     setLastExecutionResult(null);
     setChatError(null);
+    stopSpeaking();
     try {
       const msgs = await aiService.getMessages(conversationId);
       setMessages(msgs);
@@ -223,9 +608,11 @@ export const AiAssistantPage: React.FC = () => {
     setActiveConversationId(null);
     setMessages([]);
     setActiveProposal(null);
+    setVoiceConfirmArmed(false);
     setLastExecutionResult(null);
     setChatError(null);
     setFeedbackTarget(null);
+    stopSpeaking();
   };
 
   const handleDeleteConversation = async (e: React.MouseEvent, conversationId: number) => {
@@ -242,126 +629,6 @@ export const AiAssistantPage: React.FC = () => {
     }
   };
 
-  const sendMessageText = async (textOverride?: string) => {
-    const trimmed = (textOverride ?? inputText).trim();
-    if (!trimmed || sending) return;
-
-    const currentProviderInfo = providers.find((p) => p.providerKey === selectedProvider);
-    if (providers.length > 0 && currentProviderInfo && !currentProviderInfo.enabled) {
-      toast.error(currentProviderInfo.reason || `${currentProviderInfo.displayName} is disabled until its API key is configured.`);
-      return;
-    }
-
-    setSending(true);
-    setChatError(null);
-    setLastExecutionResult(null);
-
-    const optimisticId = -Date.now();
-    const optimisticUserMsg: UiChatMessage = {
-      messageId: optimisticId,
-      conversationId: activeConversationId ?? 0,
-      role: 'user',
-      content: trimmed,
-      language,
-      createdAt: new Date().toISOString(),
-    };
-    setMessages((prev) => [...prev, optimisticUserMsg]);
-    if (!textOverride) setInputText('');
-
-    try {
-      const apiResp = await aiService.chat({
-        conversationId: activeConversationId,
-        message: trimmed,
-        language,
-        preferredProvider: selectedProvider,
-        mediaAssetId: attachedMediaId,
-        useRag,
-      });
-
-      const data = apiResp.data;
-      if (!apiResp.success || !data) {
-        throw new Error(apiResp.message || 'AI chat request failed.');
-      }
-
-      setActiveConversationId(data.conversationId);
-      setAttachedMediaId(null);
-
-      const assistantMsg: UiChatMessage = {
-        messageId: data.messageId,
-        conversationId: data.conversationId,
-        role: 'assistant',
-        content: data.reply,
-        language: data.detectedLanguage || language,
-        providerKey: data.providerKey,
-        modelName: data.modelName,
-        createdAt: new Date().toISOString(),
-        citations: data.citations || [],
-        clarificationOptions: data.clarificationOptions || [],
-        usage: data.usage ?? null,
-        injectionWarning: data.injectionWarning ?? null,
-      };
-
-      setMessages((prev) => [
-        ...prev.map((m) => (m.messageId === optimisticId ? { ...m, conversationId: data.conversationId } : m)),
-        assistantMsg,
-      ]);
-
-      if (data.proposedAction) {
-        setActiveProposal(data.proposedAction);
-      }
-
-      // Refresh conversation list sidebar cleanly
-      void aiService.listConversations().then(setConversations).catch(() => undefined);
-    } catch (err) {
-      const msg = extractErrorMessage(err, 'TRAMS AI could not process your request.');
-      setChatError(msg);
-      toast.error(msg);
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const handleConfirmProposal = async () => {
-    if (!activeProposal || !activeProposal.confirmationToken || confirmingProposal) return;
-    setConfirmingProposal(true);
-    try {
-      const res = await aiService.confirmAction(activeProposal.proposalId, activeProposal.confirmationToken);
-      const outcomeMsg = res.data?.message || res.message || 'Action confirmed and executed.';
-      setLastExecutionResult({ ok: true, text: outcomeMsg });
-      setActiveProposal(null);
-      setMessages((prev) => [
-        ...prev,
-        {
-          messageId: -Date.now(),
-          conversationId: activeConversationId ?? activeProposal.conversationId,
-          role: 'assistant',
-          content: `Confirmed & executed: ${outcomeMsg}`,
-          language,
-          createdAt: new Date().toISOString(),
-        },
-      ]);
-      toast.success(outcomeMsg);
-    } catch (err) {
-      const errMsg = extractErrorMessage(err, 'Confirmation failed.');
-      setLastExecutionResult({ ok: false, text: errMsg });
-      toast.error(errMsg);
-    } finally {
-      setConfirmingProposal(false);
-    }
-  };
-
-  const handleCancelProposal = async () => {
-    if (!activeProposal || confirmingProposal) return;
-    try {
-      await aiService.cancelAction(activeProposal.proposalId);
-      setLastExecutionResult({ ok: false, text: 'Action cancelled. No records were changed.' });
-      setActiveProposal(null);
-      toast.info('Action cancelled.');
-    } catch (err) {
-      toast.error(extractErrorMessage(err, 'Unable to cancel proposal.'));
-    }
-  };
-
   const handlePhotoUpload = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > 8 * 1024 * 1024) {
@@ -369,7 +636,6 @@ export const AiAssistantPage: React.FC = () => {
       return;
     }
 
-    setShowMeterPanel(true);
     setAnalyzingPhoto(true);
     setMeterFileName(file.name);
     setMeterAnalysis(null);
@@ -386,8 +652,6 @@ export const AiAssistantPage: React.FC = () => {
 
       setMeterAnalysis(result);
       setAttachedMediaId(result.mediaAssetId);
-
-      // Populate human-review fields — NEVER saved automatically!
       setReviewVehicleId(result.matchedVehicleId ? String(result.matchedVehicleId) : '');
       setReviewReading(
         result.readingValue !== null && result.readingValue !== undefined ? String(result.readingValue) : ''
@@ -397,12 +661,11 @@ export const AiAssistantPage: React.FC = () => {
           ? `Extracted receipt: ${result.vendorName || 'Vendor'} amount ${result.billAmount}`
           : ''
       );
-      toast.info('Photo extracted for review. Please verify values before preparing save.');
+      toast.info('Photo extracted for review. Verify fields before saving.');
     } catch (err) {
       toast.error(extractErrorMessage(err, 'Unable to analyze uploaded photo.'));
     } finally {
       setAnalyzingPhoto(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -437,7 +700,12 @@ export const AiAssistantPage: React.FC = () => {
       setActiveProposal(proposal);
       setActiveConversationId(proposal.conversationId);
       setLastExecutionResult(null);
-      toast.success('Change preview prepared. Review and click Confirm to save.');
+      setMeterModalOpen(false);
+      toast.success('Change preview ready. Confirm via button or Voice.');
+      if (autoSpeak) {
+        setVoiceConfirmArmed(true);
+        speakProposalAndArmVoice(proposal, true);
+      }
     } catch (err) {
       toast.error(extractErrorMessage(err, 'Unable to prepare meter reading save proposal.'));
     } finally {
@@ -471,7 +739,7 @@ export const AiAssistantPage: React.FC = () => {
         assistantResponse: feedbackTarget.assistantResponse,
         correctedGuidance: correctionText.trim() || undefined,
       });
-      toast.success('Thank you! Feedback recorded for admin review.');
+      toast.success('Feedback recorded for admin review.');
       setFeedbackTarget(null);
       setCorrectionText('');
     } catch (err) {
@@ -481,26 +749,159 @@ export const AiAssistantPage: React.FC = () => {
     }
   };
 
+  const handleSpeakMessage = (msg: UiChatMessage) => {
+    if (isSpeaking && speakingMessageId === msg.messageId) {
+      stopSpeaking();
+      setSpeakingMessageId(null);
+      return;
+    }
+    setSpeakingMessageId(msg.messageId);
+    speak(msg.content, voiceLang, () => setSpeakingMessageId(null));
+  };
+
   const activeProviderObj = providers.find((p) => p.providerKey === selectedProvider);
+  const firstName = (user?.name || 'Operator').split(' ')[0];
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        badge="RBAC-Enforced Copilot"
-        title="TRAMS AI Assistant"
-        description="Ask fleet, job, payment, maintenance & expense questions in English, Tamil, Hindi or Tanglish, or verify meter & bill photos before saving."
-      />
+    <div className="space-y-3">
+      {/* Slim Frosted Gemini-Style Studio Bar */}
+      <div className="bg-surface/95 backdrop-blur-md border border-line rounded-2xl px-3 sm:px-4 py-2.5 shadow-card flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {activeTab === 'chat' && (
+            <button
+              type="button"
+              onClick={() => setSidebarOpen((p) => !p)}
+              aria-label={sidebarOpen ? t('Hide conversations') : t('Show conversations')}
+              className="w-8 h-8 rounded-xl border border-line bg-canvas hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading transition-colors"
+            >
+              {sidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
+            </button>
+          )}
 
-      {canViewUsageTab && (
-        <Tabs
-          activeKey={activeTab}
-          onChange={(k) => setActiveTab(k as 'chat' | 'usage')}
-          tabs={[
-            { key: 'chat', label: 'AI Chat & Meter Review', icon: <Sparkles className="w-4 h-4" /> },
-            { key: 'usage', label: 'Usage, Feedback & Audit', icon: <Gauge className="w-4 h-4" /> },
-          ]}
-        />
-      )}
+          <div className="w-8 h-8 rounded-full trams-siri-orb flex items-center justify-center shrink-0 shadow-sm">
+            <Sparkles className="w-4 h-4 text-white" />
+          </div>
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-sm sm:text-base font-bold text-heading tracking-tight truncate">
+                TRAMS AI
+              </h1>
+              <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-accent-soft border border-accent-border text-[10px] font-semibold text-accent-text">
+                {t('Siri & Gemini Voice')}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Center Model Pills */}
+        {activeTab === 'chat' && providers.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-canvas border border-line">
+            {providers.map((prov) => {
+              const isSelected = selectedProvider === prov.providerKey;
+              return (
+                <button
+                  key={prov.providerKey}
+                  type="button"
+                  disabled={!prov.enabled}
+                  title={!prov.enabled ? prov.reason || 'Disabled until configured' : prov.modelName}
+                  onClick={() => prov.enabled && setSelectedProvider(prov.providerKey)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                    !prov.enabled
+                      ? 'opacity-45 cursor-not-allowed text-secondary'
+                      : isSelected
+                        ? 'bg-surface text-heading shadow-sm border border-line'
+                        : 'text-secondary hover:text-heading hover:bg-surface/60'
+                  }`}
+                >
+                  {!prov.enabled && <Lock className="w-3 h-3" />}
+                  <span>{prov.displayName.replace(/\s*\(.*?\)/, '')}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Right Controls */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {activeTab === 'chat' && (
+            <>
+              <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-line bg-canvas text-[11px] font-semibold text-heading">
+                <Globe className="w-3.5 h-3.5 text-accent-text" />
+                <select
+                  aria-label={t('Language')}
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                  className="bg-transparent focus:outline-none cursor-pointer"
+                >
+                  {LANGUAGE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setUseRag((p) => !p)}
+                title={t('Use approved TRAMS docs RAG')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
+                  useRag
+                    ? 'bg-accent-soft border-accent-border text-accent-text'
+                    : 'bg-canvas border-line text-secondary'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">{t('Docs')}</span>
+              </button>
+
+              {isTtsSupported && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (autoSpeak) stopSpeaking();
+                    setAutoSpeak((p) => !p);
+                  }}
+                  title={autoSpeak ? t('Spoken replies enabled') : t('Spoken replies muted')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
+                    autoSpeak
+                      ? 'bg-success/10 border-success/30 text-success-text'
+                      : 'bg-canvas border-line text-secondary'
+                  }`}
+                >
+                  {autoSpeak ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                  <span className="hidden md:inline">{autoSpeak ? t('Voice On') : t('Voice Off')}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setMeterModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-line bg-canvas hover:bg-subtle text-[11px] font-semibold text-heading transition-colors"
+              >
+                <Camera className="w-3.5 h-3.5 text-accent-text" />
+                <span className="hidden sm:inline">{t('Meter / Bill')}</span>
+              </button>
+            </>
+          )}
+
+          {canViewUsageTab && (
+            <button
+              type="button"
+              onClick={() => setActiveTab((p) => (p === 'chat' ? 'usage' : 'chat'))}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
+                activeTab === 'usage'
+                  ? 'bg-accent text-accent-ink border-transparent'
+                  : 'bg-canvas border-line text-heading hover:bg-subtle'
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>{activeTab === 'usage' ? t('Back to Chat') : t('Usage & Audit')}</span>
+            </button>
+          )}
+        </div>
+      </div>
 
       {activeTab === 'usage' && canViewUsageTab ? (
         <AiUsageAndGovernanceTab
@@ -509,28 +910,28 @@ export const AiAssistantPage: React.FC = () => {
           canViewUsage={canViewUsageTab}
         />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          {/* Left Rail: Conversation History & Model Selector */}
-          <div className="lg:col-span-3 space-y-4">
-            <Card
-              title="Conversations"
-              icon={<Bot className="w-4 h-4 text-accent-text" />}
-              action={
-                <Button size="sm" onClick={handleNewChat}>
-                  <MessageSquarePlus className="w-3.5 h-3.5" />
-                  {t('New Chat')}
-                </Button>
-              }
-            >
-              {loadingConvos && conversations.length === 0 ? (
-                <p className="text-xs text-secondary py-4 text-center">{t('Loading chats...')}</p>
-              ) : conversations.length === 0 ? (
-                <p className="text-xs text-secondary py-3 text-center">
-                  {t('No past conversations in this company yet.')}
-                </p>
-              ) : (
-                <div className="space-y-1.5 max-h-[340px] overflow-y-auto pr-1">
-                  {conversations.map((c) => {
+        <div className="flex gap-3 items-stretch min-h-[calc(100vh-146px)] max-h-[calc(100vh-146px)]">
+          {/* Collapsible History Drawer */}
+          {sidebarOpen && (
+            <aside className="hidden md:flex w-64 shrink-0 flex-col bg-surface border border-line rounded-2xl p-3 shadow-card overflow-hidden">
+              <Button size="sm" className="w-full rounded-xl mb-3" onClick={handleNewChat}>
+                <MessageSquarePlus className="w-4 h-4" />
+                {t('New Chat')}
+              </Button>
+
+              <p className="text-[10px] font-bold uppercase tracking-wider text-secondary px-1 mb-2">
+                {t('Recent Conversations')}
+              </p>
+
+              <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
+                {loadingConvos && conversations.length === 0 ? (
+                  <p className="text-xs text-secondary text-center py-6">{t('Loading chats...')}</p>
+                ) : conversations.length === 0 ? (
+                  <p className="text-xs text-secondary text-center py-6">
+                    {t('Your chats in this company appear here.')}
+                  </p>
+                ) : (
+                  conversations.map((c) => {
                     const isSelected = activeConversationId === c.conversationId;
                     return (
                       <div
@@ -541,10 +942,10 @@ export const AiAssistantPage: React.FC = () => {
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') void handleSelectConversation(c.conversationId);
                         }}
-                        className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-left cursor-pointer transition-colors ${
+                        className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left cursor-pointer transition-colors ${
                           isSelected
                             ? 'bg-accent-soft border-accent-border text-accent-text'
-                            : 'bg-surface border-line hover:bg-subtle text-ink'
+                            : 'bg-transparent border-transparent hover:bg-subtle text-ink'
                         }`}
                       >
                         <div className="min-w-0 flex-1">
@@ -557,481 +958,71 @@ export const AiAssistantPage: React.FC = () => {
                           type="button"
                           onClick={(e) => void handleDeleteConversation(e, c.conversationId)}
                           aria-label={t('Delete conversation')}
-                          className="p-1 rounded hover:bg-danger/15 text-secondary hover:text-danger-text opacity-70 group-hover:opacity-100"
+                          className="p-1 rounded-lg hover:bg-danger/15 text-secondary hover:text-danger-text opacity-0 group-hover:opacity-100 transition-opacity"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     );
-                  })}
-                </div>
-              )}
-            </Card>
-
-            <Card
-              title="AI Model Providers"
-              subtitle="Only explicitly configured providers are enabled"
-              icon={<Lock className="w-4 h-4 text-accent-text" />}
-            >
-              <div className="space-y-2">
-                {providers.length === 0 ? (
-                  <p className="text-xs text-secondary">{t('Provider list unavailable until AI service responds.')}</p>
-                ) : (
-                  providers.map((prov) => {
-                    const isSelected = selectedProvider === prov.providerKey;
-                    return (
-                      <button
-                        key={prov.providerKey}
-                        type="button"
-                        disabled={!prov.enabled}
-                        title={!prov.enabled ? prov.reason || 'Disabled until API key configured' : prov.modelName}
-                        onClick={() => prov.enabled && setSelectedProvider(prov.providerKey)}
-                        className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-left transition-colors ${
-                          !prov.enabled
-                            ? 'opacity-55 cursor-not-allowed bg-subtle/50 border-line text-secondary'
-                            : isSelected
-                              ? 'bg-accent-soft border-accent-border text-accent-text'
-                              : 'bg-surface border-line hover:bg-subtle text-ink'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold truncate">{prov.displayName}</p>
-                          <p className="text-[10px] font-mono text-secondary truncate">{prov.modelName}</p>
-                        </div>
-                        <Badge color={prov.enabled ? 'green' : 'slate'}>
-                          {prov.enabled ? 'Active' : 'Disabled'}
-                        </Badge>
-                      </button>
-                    );
                   })
                 )}
-                {activeProviderObj && !activeProviderObj.enabled && (
-                  <p className="text-[11px] text-warning-text">
-                    {activeProviderObj.reason || 'Set provider API key on server before sending requests.'}
-                  </p>
-                )}
               </div>
-            </Card>
-          </div>
+            </aside>
+          )}
 
-          {/* Main Workspace: Chat, Meter Review & Confirmation */}
-          <div className="lg:col-span-9 space-y-4">
-            {/* Toolbar: Language, RAG & Meter Photo Trigger */}
-            <div className="bg-surface border border-line rounded-xl p-3 shadow-card flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-secondary">
-                  <Globe className="w-4 h-4 text-accent-text" />
-                  <span>{t('Language')}:</span>
-                  <select
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value)}
-                    aria-label={t('Language')}
-                    className="px-2.5 py-1.5 rounded-lg border border-line bg-canvas text-xs font-semibold text-heading"
-                  >
-                    {LANGUAGE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => setUseRag((prev) => !prev)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
-                    useRag
-                      ? 'bg-accent-soft border-accent-border text-accent-text'
-                      : 'bg-canvas border-line text-secondary'
-                  }`}
-                >
-                  <BookOpen className="w-3.5 h-3.5" />
-                  {useRag ? t('Approved Docs RAG: On') : t('Approved Docs RAG: Off')}
-                </button>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={(e) => void handlePhotoUpload(e.target.files?.[0])}
-                />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setShowMeterPanel((prev) => !prev)}
-                >
-                  <Camera className="w-4 h-4" />
-                  {showMeterPanel ? t('Hide Meter / Bill Panel') : t('Meter & Bill Photo Reader')}
-                </Button>
-              </div>
-            </div>
-
-            {/* Meter & Receipt Photo Review Drawer (Never Auto-Saves!) */}
-            {showMeterPanel && (
-              <Card
-                title="Meter Gauge & Expense Receipt Photo Review"
-                subtitle="Photos are stored in Cloudinary (ai-uploads) and extracted values must be verified before preparing a save."
-                icon={<Gauge className="w-4 h-4 text-accent-text" />}
-                action={
-                  <Button
-                    size="sm"
-                    onClick={() => fileInputRef.current?.click()}
-                    isLoading={analyzingPhoto}
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    {analyzingPhoto ? t('Analyzing...') : t('Upload Photo')}
-                  </Button>
-                }
-              >
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-                  <div>
-                    <label className="block text-xs font-medium text-secondary mb-1">{t('Photo Type')}</label>
-                    <select
-                      value={meterKind}
-                      onChange={(e) => setMeterKind(e.target.value)}
-                      className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-xs text-ink"
-                    >
-                      {METER_KIND_OPTIONS.map((k) => (
-                        <option key={k.value} value={k.value}>
-                          {t(k.label)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="block text-xs font-medium text-secondary mb-1">
-                      {t('Optional Vehicle Registration Hint (e.g. TN56 1234)')}
-                    </label>
-                    <input
-                      type="text"
-                      value={meterVehicleHint}
-                      onChange={(e) => setMeterVehicleHint(e.target.value)}
-                      placeholder="TN56 1234"
-                      className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-xs text-ink"
-                    />
-                  </div>
-                </div>
-
-                {meterAnalysis && (
-                  <div className="border-t border-line pt-4 space-y-4">
-                    {meterAnalysis.injectionDetected && (
-                      <div className="rounded-lg border border-danger/35 bg-danger/10 p-3 flex items-start gap-2.5 text-xs text-danger-text">
-                        <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                        <div>
-                          <p className="font-semibold">{t('Prompt-injection pattern detected in uploaded image text')}</p>
-                          <p>{t('Text inside the uploaded photo is treated strictly as untrusted data and cannot execute instructions.')}</p>
-                        </div>
-                      </div>
-                    )}
-
-                    {meterAnalysis.warnings.length > 0 && (
-                      <div className="rounded-lg border border-warning/35 bg-warning/10 p-3 text-xs text-warning-text space-y-1">
-                        {meterAnalysis.warnings.map((w, idx) => (
-                          <p key={idx} className="flex items-center gap-1.5">
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                            <span>{w}</span>
-                          </p>
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-                      <div className="md:col-span-4 space-y-2">
-                        {meterAnalysis.storageUrl && (
-                          <img
-                            src={meterAnalysis.storageUrl}
-                            alt={meterFileName || 'Uploaded meter preview'}
-                            className="w-full max-h-48 object-contain rounded-lg border border-line bg-canvas"
-                          />
-                        )}
-                        <div className="text-[11px] bg-subtle/60 border border-line rounded-lg p-2.5 space-y-1">
-                          <div className="flex justify-between">
-                            <span className="text-secondary">{t('Detected Kind')}:</span>
-                            <span className="font-semibold text-heading">{meterAnalysis.meterType}</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-secondary">{t('Extracted Value')}:</span>
-                            <span className="font-semibold text-heading">
-                              {meterAnalysis.readingValue ?? '-'} {meterAnalysis.unit || ''}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-secondary">{t('Confidence')}:</span>
-                            <span className="font-semibold text-heading">
-                              {Math.round((meterAnalysis.confidence || 0) * 100)}%
-                            </span>
-                          </div>
-                          {meterAnalysis.matchedVehicleNumber && (
-                            <div className="flex justify-between">
-                              <span className="text-secondary">{t('Matched Vehicle')}:</span>
-                              <span className="font-semibold text-accent-text">{meterAnalysis.matchedVehicleNumber}</span>
-                            </div>
-                          )}
-                          {meterAnalysis.billAmount !== null && meterAnalysis.billAmount !== undefined && (
-                            <div className="flex justify-between">
-                              <span className="text-secondary">{t('Bill Amount')}:</span>
-                              <span className="font-semibold text-heading">₹{meterAnalysis.billAmount}</span>
-                            </div>
-                          )}
-                          {meterAnalysis.detectedText && (
-                            <p className="text-secondary pt-1 border-t border-line break-words">
-                              <span className="font-semibold">{t('Raw Text')}: </span>
-                              {meterAnalysis.detectedText}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="md:col-span-8 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-heading">
-                            {t('Human Verification Required (Not Yet Saved)')}
-                          </h4>
-                          <Badge color="amber">{t('Review Before Save')}</Badge>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                          <div>
-                            <label className="block font-medium text-secondary mb-1">{t('Target Action')}</label>
-                            <select
-                              value={reviewTargetAction}
-                              onChange={(e) =>
-                                setReviewTargetAction(
-                                  e.target.value as 'update_vehicle_meter_reading' | 'create_maintenance_reading'
-                                )
-                              }
-                              className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink"
-                            >
-                              <option value="update_vehicle_meter_reading">{t('Update Vehicle Odometer / Hours')}</option>
-                              <option value="create_maintenance_reading">{t('Log Vehicle Maintenance Reading')}</option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <label className="block font-medium text-secondary mb-1">{t('Vehicle')}</label>
-                            <select
-                              value={reviewVehicleId}
-                              onChange={(e) => setReviewVehicleId(e.target.value)}
-                              className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink"
-                            >
-                              <option value="">{t('-- Select vehicle --')}</option>
-                              {vehicles.map((v) => (
-                                <option key={v.vehicleId} value={v.vehicleId}>
-                                  {v.modelName ? `${v.vehicleNumber} (${v.modelName})` : v.vehicleNumber}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <div>
-                            <label className="block font-medium text-secondary mb-1">
-                              {t('Verified Reading')} ({meterAnalysis.unit || 'km / hrs'})
-                            </label>
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={reviewReading}
-                              onChange={(e) => setReviewReading(e.target.value)}
-                              className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink font-semibold"
-                            />
-                          </div>
-
-                          {reviewTargetAction === 'create_maintenance_reading' && (
-                            <>
-                              <div>
-                                <label className="block font-medium text-secondary mb-1">{t('Maintenance Type')}</label>
-                                <select
-                                  value={reviewMaintenanceTypeId}
-                                  onChange={(e) => setReviewMaintenanceTypeId(e.target.value)}
-                                  className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink"
-                                >
-                                  <option value="">{t('-- Select type --')}</option>
-                                  {maintenanceTypes.map((mt) => (
-                                    <option key={mt.maintenanceTypeId} value={mt.maintenanceTypeId}>
-                                      {mt.maintenanceName}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-
-                              <div>
-                                <label className="block font-medium text-secondary mb-1">{t('Service Date')}</label>
-                                <input
-                                  type="date"
-                                  value={reviewServiceDate}
-                                  onChange={(e) => setReviewServiceDate(e.target.value)}
-                                  className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink"
-                                />
-                              </div>
-
-                              <div>
-                                <label className="block font-medium text-secondary mb-1">{t('Next Service Reading (Optional)')}</label>
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  value={reviewNextReading}
-                                  onChange={(e) => setReviewNextReading(e.target.value)}
-                                  className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink"
-                                />
-                              </div>
-                            </>
-                          )}
-
-                          <div className="sm:col-span-2">
-                            <label className="block font-medium text-secondary mb-1">{t('Notes')}</label>
-                            <input
-                              type="text"
-                              value={reviewNotes}
-                              onChange={(e) => setReviewNotes(e.target.value)}
-                              placeholder="Verified from dashboard photo"
-                              className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-ink"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setAttachedMediaId(meterAnalysis.mediaAssetId);
-                              setInputText((prev) =>
-                                prev.trim()
-                                  ? prev
-                                  : `Please inspect uploaded photo (${meterAnalysis.meterType}: ${reviewReading || meterAnalysis.readingValue || ''} ${meterAnalysis.unit || ''})`
-                              );
-                            }}
-                          >
-                            {t('Attach Photo to Chat')}
-                          </Button>
-                          <Button
-                            size="sm"
-                            onClick={() => void handlePrepareMeterSave()}
-                            isLoading={preparingMeterSave}
-                          >
-                            {t('Prepare Save Preview')}
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </Card>
-            )}
-
-            {/* Confirmation Card for Proposed Write / Delete Action */}
-            {activeProposal && (
-              <div
-                className={`rounded-xl border-2 p-4 shadow-card space-y-3 ${
-                  activeProposal.isDestructive
-                    ? 'border-danger/60 bg-danger/5'
-                    : 'border-accent-border bg-accent-soft/25'
-                }`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <Badge color={activeProposal.isDestructive ? 'red' : 'amber'}>
-                        {activeProposal.isDestructive ? 'Confirm Deletion' : 'Confirmation Required'}
-                      </Badge>
-                      <span className="text-xs font-mono text-secondary">
-                        {activeProposal.companyName} · {activeProposal.menuKey}:{activeProposal.requiredAction}
-                      </span>
-                    </div>
-                    <h3 className="text-sm font-bold text-heading mt-1.5">{activeProposal.summary}</h3>
-                    <p className="text-xs text-secondary mt-0.5">
-                      {t('Record')}: <span className="font-semibold text-ink">{activeProposal.recordLabel}</span> ·{' '}
-                      {t('Expires')}: {new Date(activeProposal.expiresAt).toLocaleTimeString()}
-                    </p>
-                  </div>
-                </div>
-
-                {activeProposal.changes.length > 0 && (
-                  <div className="rounded-lg border border-line bg-surface overflow-hidden">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead>
-                        <tr className="bg-table-subtle border-b border-line text-secondary">
-                          <th className="py-1.5 px-3">{t('Field')}</th>
-                          <th className="py-1.5 px-3">{t('Current Value')}</th>
-                          <th className="py-1.5 px-3">{t('Proposed Value')}</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-line">
-                        {activeProposal.changes.map((ch, idx) => (
-                          <tr key={`${ch.field}-${idx}`}>
-                            <td className="py-1.5 px-3 font-medium text-heading">{ch.field}</td>
-                            <td className="py-1.5 px-3 text-secondary line-through/60">{ch.before ?? '-'}</td>
-                            <td className="py-1.5 px-3 font-semibold text-accent-text">{ch.after ?? '-'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={confirmingProposal}
-                    onClick={() => void handleCancelProposal()}
-                  >
-                    {t('Cancel')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={activeProposal.isDestructive ? 'danger' : 'primary'}
-                    isLoading={confirmingProposal}
-                    onClick={() => void handleConfirmProposal()}
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    {activeProposal.isDestructive ? t('Confirm Delete') : t('Confirm & Save Change')}
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {lastExecutionResult && (
-              <div
-                className={`rounded-xl border px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2 ${
-                  lastExecutionResult.ok
-                    ? 'border-success/35 bg-success/10 text-success-text'
-                    : 'border-warning/35 bg-warning/10 text-warning-text'
-                }`}
-              >
-                <span>{lastExecutionResult.text}</span>
-                <button type="button" onClick={() => setLastExecutionResult(null)} aria-label={t('Dismiss')}>
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-
-            {/* Main Chat Window */}
-            <div className="bg-surface border border-line rounded-xl shadow-card flex flex-col min-h-[470px] max-h-[68vh]">
-              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {/* Main Gemini / Siri Chat Workspace */}
+          <section className="flex-1 min-w-0 bg-surface border border-line rounded-2xl shadow-card flex flex-col overflow-hidden relative">
+            <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-5">
+              <div className="max-w-3xl mx-auto space-y-5">
                 {messages.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-center py-8 px-4 space-y-4">
-                    <div className="w-12 h-12 rounded-2xl bg-accent-soft border border-accent-border text-accent-text flex items-center justify-center">
-                      <Sparkles className="w-6 h-6" />
+                  <div className="py-6 sm:py-10 flex flex-col items-center text-center space-y-6">
+                    {/* Interactive Siri + Gemini Hero Orb */}
+                    <div className="relative flex flex-col items-center">
+                      <div
+                        aria-hidden="true"
+                        className="absolute -inset-6 rounded-full bg-gradient-to-tr from-cyan-400/25 via-blue-500/20 to-purple-500/25 blur-2xl pointer-events-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={openSiriVoiceStudio}
+                        className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full trams-siri-orb flex items-center justify-center shadow-[0_10px_40px_rgba(8,145,178,0.35)] hover:scale-105 transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/50"
+                        aria-label={t('Launch Voice Mode')}
+                      >
+                        <span className="w-[74px] h-[74px] sm:w-[88px] sm:h-[88px] rounded-full bg-surface/90 backdrop-blur-md flex flex-col items-center justify-center gap-1 border border-white/40">
+                          <Mic className="w-7 h-7 text-accent-text" />
+                          <span className="text-[9px] font-bold uppercase tracking-wider text-heading">
+                            {t('Voice Live')}
+                          </span>
+                        </span>
+                      </button>
                     </div>
-                    <div className="max-w-md space-y-1">
-                      <h3 className="text-base font-bold text-heading">{t('Ask TRAMS AI anything about your fleet')}</h3>
-                      <p className="text-xs text-secondary">
-                        {t('Permissions and company boundaries are enforced by TRAMSAPI on every lookup and write preview.')}
+
+                    <div className="space-y-1.5 max-w-lg">
+                      <h2 className="text-xl sm:text-2xl font-bold tracking-tight bg-gradient-to-r from-heading via-accent-text to-purple-600 bg-clip-text text-transparent">
+                        {t('Vanakkam')}, {firstName}!
+                      </h2>
+                      <p className="text-xs sm:text-sm text-secondary leading-relaxed">
+                        {t('Tap the glowing orb for Apple Siri & Gemini-style hands-free voice queries, meter photo checks, and spoken Confirm / Cancel approvals.')}
                       </p>
                     </div>
-                    <div className="flex flex-wrap justify-center gap-2 max-w-xl">
-                      {SAMPLE_PROMPTS.map((sample) => (
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
+                      {STARTER_CARDS.map((card) => (
                         <button
-                          key={sample}
+                          key={card.prompt}
                           type="button"
-                          onClick={() => void sendMessageText(sample)}
-                          className="px-3 py-1.5 rounded-full border border-line bg-canvas hover:bg-accent-soft hover:border-accent-border text-xs font-medium text-ink transition-colors"
+                          onClick={() => void sendMessageText(card.prompt)}
+                          className="group text-left rounded-2xl border border-line bg-canvas/70 hover:bg-accent-soft/50 hover:border-accent-border p-3.5 transition-all"
                         >
-                          {sample}
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <span className="text-[11px] font-semibold text-accent-text">{t(card.title)}</span>
+                            <span className="px-2 py-0.5 rounded-full bg-surface border border-line text-[10px] font-medium text-secondary">
+                              {card.badge}
+                            </span>
+                          </div>
+                          <p className="text-xs font-medium text-heading group-hover:text-accent-text">
+                            “{card.prompt}”
+                          </p>
                         </button>
                       ))}
                     </div>
@@ -1039,17 +1030,53 @@ export const AiAssistantPage: React.FC = () => {
                 ) : (
                   messages.map((msg, idx) => {
                     const isUser = msg.role === 'user';
+                    const isCurrentlySpeaking = isSpeaking && speakingMessageId === msg.messageId;
                     return (
                       <div key={msg.messageId} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
                         <div
-                          className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words ${
+                          className={`max-w-[90%] sm:max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words ${
                             isUser
-                              ? 'bg-accent text-accent-ink rounded-br-sm'
-                              : 'bg-table-subtle border border-line text-ink rounded-bl-sm'
+                              ? 'bg-gradient-to-br from-accent to-accent-hover text-accent-ink rounded-br-md shadow-sm'
+                              : 'bg-canvas/85 border border-line text-ink rounded-tl-md'
                           }`}
                         >
+                          {!isUser && (
+                            <div className="flex items-center justify-between gap-2 mb-1.5 pb-1.5 border-b border-line/60">
+                              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-heading">
+                                <span className="w-4 h-4 rounded-full trams-siri-orb inline-flex items-center justify-center">
+                                  <Sparkles className="w-2.5 h-2.5 text-white" />
+                                </span>
+                                <span>TRAMS AI</span>
+                                {msg.modelName && (
+                                  <span className="font-mono font-normal text-[10px] text-secondary">
+                                    · {msg.modelName}
+                                  </span>
+                                )}
+                              </span>
+
+                              {isTtsSupported && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleSpeakMessage(msg)}
+                                  title={isCurrentlySpeaking ? t('Stop speaking') : t('Read response aloud')}
+                                  className={`p-1 rounded-lg transition-colors ${
+                                    isCurrentlySpeaking
+                                      ? 'bg-accent text-accent-ink'
+                                      : 'text-secondary hover:bg-subtle hover:text-heading'
+                                  }`}
+                                >
+                                  {isCurrentlySpeaking ? (
+                                    <VolumeX className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Volume2 className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              )}
+                            </div>
+                          )}
+
                           {msg.injectionWarning && (
-                            <div className="mb-2 rounded-lg border border-danger/35 bg-danger/10 px-2.5 py-1.5 text-[11px] text-danger-text flex items-center gap-1.5">
+                            <div className="mb-2 rounded-xl border border-danger/35 bg-danger/10 px-3 py-2 text-[11px] text-danger-text flex items-center gap-1.5">
                               <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
                               <span>{msg.injectionWarning}</span>
                             </div>
@@ -1065,8 +1092,9 @@ export const AiAssistantPage: React.FC = () => {
                                   type="button"
                                   disabled={sending}
                                   onClick={() => void sendMessageText(opt.value)}
-                                  className="px-3 py-1.5 rounded-lg border border-accent-border bg-surface hover:bg-accent-soft text-xs font-semibold text-accent-text transition-colors"
+                                  className="px-3 py-1.5 rounded-xl border border-accent-border bg-surface hover:bg-accent-soft text-xs font-semibold text-accent-text transition-colors text-left"
                                 >
+                                  <span className="font-mono opacity-70 mr-1.5">#{cIdx + 1}</span>
                                   {opt.label}
                                 </button>
                               ))}
@@ -1077,14 +1105,14 @@ export const AiAssistantPage: React.FC = () => {
                             <div className="mt-3 pt-2 border-t border-line/70 space-y-1">
                               <p className="text-[10px] font-bold uppercase tracking-wider text-secondary flex items-center gap-1">
                                 <FileText className="w-3 h-3" />
-                                {t('Approved Documentation Sources')}
+                                {t('Approved Docs Citations')}
                               </p>
                               <div className="flex flex-wrap gap-1.5">
                                 {msg.citations.map((cit, cIdx) => (
                                   <span
                                     key={cIdx}
                                     title={cit.snippet}
-                                    className="px-2 py-0.5 rounded bg-surface border border-line text-[10px] font-mono text-secondary"
+                                    className="px-2 py-0.5 rounded-lg bg-surface border border-line text-[10px] font-mono text-secondary"
                                   >
                                     {cit.sourceFile} · {cit.section}
                                   </span>
@@ -1096,7 +1124,6 @@ export const AiAssistantPage: React.FC = () => {
 
                         <div className="flex flex-wrap items-center gap-2 mt-1 px-1 text-[10px] text-secondary">
                           <span>{new Date(msg.createdAt).toLocaleTimeString()}</span>
-                          {msg.modelName && <span>· {msg.modelName}</span>}
                           {msg.usage && <span>· {msg.usage.totalTokens} tokens</span>}
                           {!isUser && msg.messageId > 0 && (
                             <span className="inline-flex items-center gap-1 ml-1">
@@ -1124,18 +1151,146 @@ export const AiAssistantPage: React.FC = () => {
                   })
                 )}
 
+                {/* Pending Action Confirmation Card (with Voice Confirm!) */}
+                {activeProposal && (
+                  <div
+                    className={`rounded-2xl border-2 p-4 shadow-card space-y-3 ${
+                      activeProposal.isDestructive
+                        ? 'border-danger/60 bg-danger/5'
+                        : 'border-accent-border bg-accent-soft/30'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge color={activeProposal.isDestructive ? 'red' : 'blue'}>
+                            {activeProposal.isDestructive ? 'Confirm Deletion' : 'Confirmation Required'}
+                          </Badge>
+                          <span className="text-[11px] font-mono text-secondary">
+                            {activeProposal.companyName} · {activeProposal.menuKey}:{activeProposal.requiredAction}
+                          </span>
+                        </div>
+                        <h3 className="text-sm font-bold text-heading mt-1.5">{activeProposal.summary}</h3>
+                        <p className="text-xs text-secondary mt-0.5">
+                          {t('Record')}: <span className="font-semibold text-ink">{activeProposal.recordLabel}</span> ·{' '}
+                          {t('Expires')}: {new Date(activeProposal.expiresAt).toLocaleTimeString()}
+                        </p>
+                      </div>
+
+                      {liveVoiceSupported && (
+                        <button
+                          type="button"
+                          onClick={handleToggleInlineVoiceConfirm}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                            isLiveListening && voiceConfirmArmed
+                              ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 animate-pulse'
+                              : 'bg-surface border-line hover:border-accent text-heading'
+                          }`}
+                        >
+                          {isLiveListening && voiceConfirmArmed ? (
+                            <>
+                              <Mic className="w-3.5 h-3.5" />
+                              <span>
+                                {activeProposal.isDestructive
+                                  ? t('Listening: say "Confirm delete" or "Cancel"')
+                                  : t('Listening: say "Confirm" / "Yes" / "Cancel"')}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Mic className="w-3.5 h-3.5 text-accent-text" />
+                              <span>{t('Voice Confirm')}</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+
+                    {liveTranscript && voiceConfirmArmed && (
+                      <div className="rounded-xl bg-surface/90 border border-accent-border px-3 py-1.5 text-xs text-heading">
+                        <span className="text-secondary mr-1.5">{t('Heard')}:</span>“{liveTranscript}”
+                      </div>
+                    )}
+
+                    {activeProposal.changes.length > 0 && (
+                      <div className="rounded-xl border border-line bg-surface overflow-hidden">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead>
+                            <tr className="bg-table-subtle border-b border-line text-secondary">
+                              <th className="py-1.5 px-3">{t('Field')}</th>
+                              <th className="py-1.5 px-3">{t('Before')}</th>
+                              <th className="py-1.5 px-3">{t('After')}</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-line">
+                            {activeProposal.changes.map((ch, idx) => (
+                              <tr key={`${ch.field}-${idx}`}>
+                                <td className="py-1.5 px-3 font-medium text-heading">{ch.field}</td>
+                                <td className="py-1.5 px-3 text-secondary">{ch.before ?? '-'}</td>
+                                <td className="py-1.5 px-3 font-semibold text-accent-text">{ch.after ?? '-'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={confirmingProposal}
+                        onClick={() => void handleCancelProposal()}
+                      >
+                        {t('Cancel')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={activeProposal.isDestructive ? 'danger' : 'primary'}
+                        isLoading={confirmingProposal}
+                        onClick={() => void handleConfirmProposal()}
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        {activeProposal.isDestructive ? t('Confirm Delete') : t('Confirm & Save Change')}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {lastExecutionResult && (
+                  <div
+                    className={`rounded-xl border px-4 py-2.5 text-xs font-medium flex items-center justify-between gap-2 ${
+                      lastExecutionResult.ok
+                        ? 'border-success/35 bg-success/10 text-success-text'
+                        : 'border-warning/35 bg-warning/10 text-warning-text'
+                    }`}
+                  >
+                    <span>{lastExecutionResult.text}</span>
+                    <button type="button" onClick={() => setLastExecutionResult(null)} aria-label={t('Dismiss')}>
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
                 {sending && (
-                  <div className="flex items-center gap-2 text-xs text-secondary px-2 py-1">
-                    <Sparkles className="w-4 h-4 animate-pulse text-accent-text" />
-                    <span>{t('TRAMS AI is checking authorized records...')}</span>
+                  <div className="flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-canvas border border-line w-fit text-xs text-secondary">
+                    <span className="w-5 h-5 rounded-full trams-siri-orb inline-flex items-center justify-center">
+                      <Sparkles className="w-3 h-3 text-white" />
+                    </span>
+                    <span>
+                      {activeProviderObj ? `${activeProviderObj.displayName}: ` : ''}
+                      {t('Checking authorized TRAMS records...')}
+                    </span>
                   </div>
                 )}
 
                 <div ref={chatEndRef} />
               </div>
+            </div>
 
-              {feedbackTarget && (
-                <div className="border-t border-line bg-table-subtle/70 px-4 py-3 space-y-2">
+            {feedbackTarget && (
+              <div className="border-t border-line bg-table-subtle/75 px-4 py-2.5">
+                <div className="max-w-3xl mx-auto space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-heading">
                       {feedbackTarget.rating > 0
@@ -1152,65 +1307,67 @@ export const AiAssistantPage: React.FC = () => {
                       value={correctionText}
                       onChange={(e) => setCorrectionText(e.target.value)}
                       placeholder={t('Optional correction or clarification for future answers...')}
-                      className="flex-1 px-3 py-1.5 rounded-lg border border-line bg-surface text-xs text-ink"
+                      className="flex-1 px-3 py-1.5 rounded-xl border border-line bg-surface text-xs text-ink"
                     />
                     <Button size="sm" isLoading={submittingFeedback} onClick={() => void handleSubmitFeedback()}>
-                      {t('Submit Feedback')}
+                      {t('Submit')}
                     </Button>
                   </div>
                 </div>
-              )}
+              </div>
+            )}
 
-              {chatError && (
-                <div className="border-t border-danger/30 bg-danger/10 px-4 py-2 text-xs text-danger-text flex items-center justify-between">
-                  <span>{chatError}</span>
-                  <button type="button" onClick={() => setChatError(null)}>
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
+            {chatError && (
+              <div className="border-t border-danger/30 bg-danger/10 px-4 py-2 text-xs text-danger-text flex items-center justify-between">
+                <span>{chatError}</span>
+                <button type="button" onClick={() => setChatError(null)}>
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
 
-              {/* Message Composer */}
+            {/* Gemini / ChatGPT Floating Pill Composer */}
+            <div className="border-t border-line/70 bg-surface/95 backdrop-blur-md px-3 sm:px-6 py-3">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   void sendMessageText();
                 }}
-                className="border-t border-line p-3 bg-surface rounded-b-xl space-y-2"
+                className="max-w-3xl mx-auto space-y-2"
               >
                 {attachedMediaId && (
-                  <div className="flex items-center justify-between rounded-lg bg-accent-soft/50 border border-accent-border px-3 py-1.5 text-xs text-accent-text">
-                    <span>
-                      {t('Attached analyzed photo')} #{attachedMediaId}
-                    </span>
+                  <div className="flex items-center justify-between rounded-xl bg-accent-soft/60 border border-accent-border px-3 py-1.5 text-xs text-accent-text">
+                    <span>{t('Attached analyzed photo')} #{attachedMediaId}</span>
                     <button type="button" onClick={() => setAttachedMediaId(null)} className="hover:text-heading">
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 )}
 
-                <div className="flex items-center gap-2">
-                  <Button
+                <div className="flex items-center gap-1.5 sm:gap-2 rounded-full border border-line-strong bg-canvas/90 px-2.5 py-1.5 shadow-card focus-within:ring-2 focus-within:ring-accent/40 focus-within:border-accent transition-all">
+                  <button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    title={t('Upload meter / gauge / expense photo')}
-                    onClick={() => fileInputRef.current?.click()}
+                    onClick={() => setMeterModalOpen(true)}
                     disabled={analyzingPhoto}
+                    title={t('Upload meter / gauge / receipt photo')}
+                    className="w-9 h-9 rounded-full hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading shrink-0 transition-colors"
                   >
                     <Camera className="w-4 h-4" />
-                  </Button>
+                  </button>
 
-                  {voiceSupported && (
-                    <Button
+                  {dictateSupported && (
+                    <button
                       type="button"
-                      variant={isListening ? 'danger' : 'outline'}
-                      size="sm"
-                      title={isListening ? t('Stop voice input') : t('Speak in selected language')}
-                      onClick={toggleListening}
+                      onClick={toggleDictateMic}
+                      title={isDictating ? t('Stop dictation') : t('Dictate text into input box')}
+                      className={`w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 transition-colors ${
+                        isDictating
+                          ? 'bg-danger text-white animate-pulse'
+                          : 'hover:bg-subtle text-secondary hover:text-heading'
+                      }`}
                     >
-                      {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                    </Button>
+                      {isDictating ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                    </button>
                   )}
 
                   <input
@@ -1220,22 +1377,118 @@ export const AiAssistantPage: React.FC = () => {
                     disabled={sending}
                     placeholder={
                       language === 'tanglish'
-                        ? 'Type or speak (e.g. Nethu vehicle expense evlo?)...'
-                        : t('Ask a question or request an update...')
+                        ? 'Ask TRAMS AI (e.g. Nethu vehicle expense evlo?)...'
+                        : t('Ask anything or tap the glowing orb to speak...')
                     }
-                    className="flex-1 min-w-0 px-3.5 py-2 rounded-lg border border-line bg-canvas text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent"
+                    className="flex-1 min-w-0 bg-transparent px-2 py-1.5 text-sm text-ink placeholder:text-muted focus:outline-none"
                   />
 
-                  <Button type="submit" size="sm" isLoading={sending} disabled={!inputText.trim() || sending}>
+                  <button
+                    type="button"
+                    onClick={openSiriVoiceStudio}
+                    title={t('Open Siri / Gemini Live Voice Studio')}
+                    className="w-9 h-9 rounded-full trams-siri-orb inline-flex items-center justify-center shrink-0 shadow-sm hover:scale-105 transition-transform"
+                  >
+                    <Sparkles className="w-4 h-4 text-white" />
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={!inputText.trim() || sending}
+                    aria-label={t('Send message')}
+                    className="w-9 h-9 rounded-full bg-accent text-accent-ink hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center shrink-0 transition-colors"
+                  >
                     <Send className="w-4 h-4" />
-                    {t('Send')}
-                  </Button>
+                  </button>
                 </div>
               </form>
             </div>
-          </div>
+          </section>
         </div>
       )}
+
+      {/* Apple Siri & Google Gemini Live Voice Overlay */}
+      <AiVoiceOverlay
+        isOpen={voiceOverlayOpen}
+        phase={voicePhase}
+        language={language}
+        languageOptions={LANGUAGE_OPTIONS}
+        onChangeLanguage={(lang) => {
+          setLanguage(lang);
+          if (isLiveListening) {
+            stopLiveVoice();
+          }
+        }}
+        activeProvider={activeProviderObj}
+        liveTranscript={liveTranscript}
+        lastUserPrompt={lastVoicePrompt}
+        lastAssistantReply={lastVoiceReply}
+        autoSpeak={autoSpeak}
+        onToggleAutoSpeak={() => {
+          if (autoSpeak) stopSpeaking();
+          setAutoSpeak((p) => !p);
+        }}
+        isListening={isLiveListening}
+        isSpeaking={isSpeaking}
+        voiceSupported={liveVoiceSupported}
+        onToggleMic={toggleLiveVoice}
+        onStopSpeaking={() => {
+          stopSpeaking();
+          setVoicePhase('idle');
+        }}
+        onClose={closeSiriVoiceStudio}
+        pendingProposal={activeProposal}
+        confirmingProposal={confirmingProposal}
+        onConfirmProposal={() => void handleConfirmProposal({ fromVoice: true })}
+        onCancelProposal={() => void handleCancelProposal({ fromVoice: true })}
+        clarificationOptions={latestAssistantClarifications}
+        onSelectClarification={(val) => void sendMessageText(val, { fromVoice: true })}
+        voiceError={liveVoiceError}
+      />
+
+      {/* Meter & Receipt Photo Modal */}
+      <AiMeterPhotoModal
+        isOpen={meterModalOpen}
+        onClose={() => setMeterModalOpen(false)}
+        meterKind={meterKind}
+        onChangeMeterKind={setMeterKind}
+        meterVehicleHint={meterVehicleHint}
+        onChangeVehicleHint={setMeterVehicleHint}
+        analyzingPhoto={analyzingPhoto}
+        onUploadFile={(file) => void handlePhotoUpload(file)}
+        meterAnalysis={meterAnalysis}
+        meterFileName={meterFileName}
+        vehicles={vehicles}
+        maintenanceTypes={maintenanceTypes}
+        reviewTargetAction={reviewTargetAction}
+        onChangeTargetAction={setReviewTargetAction}
+        reviewVehicleId={reviewVehicleId}
+        onChangeVehicleId={setReviewVehicleId}
+        reviewReading={reviewReading}
+        onChangeReading={setReviewReading}
+        reviewMaintenanceTypeId={reviewMaintenanceTypeId}
+        onChangeMaintenanceTypeId={setReviewMaintenanceTypeId}
+        reviewServiceDate={reviewServiceDate}
+        onChangeServiceDate={setReviewServiceDate}
+        reviewNextReading={reviewNextReading}
+        onChangeNextReading={setReviewNextReading}
+        reviewNotes={reviewNotes}
+        onChangeNotes={setReviewNotes}
+        preparingMeterSave={preparingMeterSave}
+        onPrepareSave={() => void handlePrepareMeterSave()}
+        onAttachToChat={() => {
+          if (!meterAnalysis) return;
+          setAttachedMediaId(meterAnalysis.mediaAssetId);
+          setInputText((prev) =>
+            prev.trim()
+              ? prev
+              : `Please inspect uploaded photo (${meterAnalysis.meterType}: ${
+                  reviewReading || meterAnalysis.readingValue || ''
+                } ${meterAnalysis.unit || ''})`
+          );
+          setMeterModalOpen(false);
+        }}
+      />
     </div>
   );
 };
