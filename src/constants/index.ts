@@ -21,6 +21,7 @@ export const ROUTES = {
   REPORTS: '/reports',
   AUDIT_LOGS: '/audit-logs',
   SETTINGS: '/settings',
+  AI_ASSISTANT: '/ai-assistant',
   DRIVER_PORTAL: '/driver',
 } as const;
 

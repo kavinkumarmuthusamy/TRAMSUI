@@ -1109,3 +1109,193 @@ export interface ApiHealthStatus {
     isActive?: boolean;
   };
 }
+
+// ── TRAMS AI Module ───────────────────────────────────────────────────────────
+
+export type AiProposalStatus =
+  | 1 // Pending
+  | 2 // Executing
+  | 3 // Executed
+  | 4 // Cancelled
+  | 5 // Expired
+  | 6 // Denied
+  | 7 // Stale
+  | 8; // Failed
+
+export interface AiProviderInfoDto {
+  providerKey: string;
+  displayName: string;
+  modelName: string;
+  enabled: boolean;
+  supportsVision: boolean;
+  supportsTools: boolean;
+  reason?: string | null;
+}
+
+export interface AiFieldDiffDto {
+  field: string;
+  before?: string | null;
+  after?: string | null;
+}
+
+export interface AiActionProposalDto {
+  proposalId: number;
+  conversationId: number;
+  companyName: string;
+  toolName: string;
+  menuKey: string;
+  requiredAction: string;
+  targetEntityType: string;
+  targetEntityId?: number | null;
+  recordLabel: string;
+  summary: string;
+  isDestructive: boolean;
+  status: AiProposalStatus;
+  statusLabel?: string;
+  confirmationToken?: string | null;
+  expiresAt: string;
+  executedAt?: string | null;
+  changes: AiFieldDiffDto[];
+  errorMessage?: string | null;
+}
+
+export interface AiClarificationOptionDto {
+  label: string;
+  value: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface AiRagCitationDto {
+  sourceFile: string;
+  section: string;
+  snippet: string;
+  score: number;
+}
+
+export interface AiUsageSummaryItemDto {
+  providerKey: string;
+  modelName: string;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  latencyMs: number;
+}
+
+export interface AiChatResponseDto {
+  conversationId: number;
+  messageId: number;
+  status: string;
+  reply: string;
+  detectedLanguage: string;
+  providerKey: string;
+  modelName: string;
+  proposedAction?: AiActionProposalDto | null;
+  clarificationOptions: AiClarificationOptionDto[];
+  citations: AiRagCitationDto[];
+  usage?: AiUsageSummaryItemDto | null;
+  injectionWarning?: string | null;
+}
+
+export interface AiConfirmActionResponseDto {
+  proposalId: number;
+  status: AiProposalStatus;
+  message: string;
+  targetEntityType?: string | null;
+  targetEntityId?: number | null;
+  auditLogId?: number | null;
+  updatedRecord?: unknown;
+}
+
+export interface AiConversationDto {
+  conversationId: number;
+  title: string;
+  language: string;
+  providerKey: string;
+  modelName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AiMessageDto {
+  messageId: number;
+  conversationId: number;
+  role: 'user' | 'assistant';
+  content: string;
+  language: string;
+  providerKey?: string | null;
+  modelName?: string | null;
+  createdAt: string;
+}
+
+export interface AiMeterAnalyzeResponseDto {
+  mediaAssetId: number;
+  storageUrl: string;
+  meterType: string;
+  readingValue?: number | null;
+  unit?: string | null;
+  confidence: number;
+  vehicleHint?: string | null;
+  matchedVehicleId?: number | null;
+  matchedVehicleNumber?: string | null;
+  currentVehicleKilometers?: number | null;
+  billAmount?: number | null;
+  vendorName?: string | null;
+  billDate?: string | null;
+  categoryHint?: string | null;
+  detectedText: string;
+  warnings: string[];
+  injectionDetected: boolean;
+  requiresReview: boolean;
+}
+
+export interface AiFeedbackDto {
+  feedbackId: number;
+  userId: number;
+  conversationId?: number | null;
+  messageId?: number | null;
+  rating: number;
+  userPrompt: string;
+  assistantResponse: string;
+  correctedGuidance?: string | null;
+  approvalStatus: number;
+  approvalStatusLabel?: string;
+  approvedBy?: number | null;
+  approvedAt?: string | null;
+  createdAt: string;
+}
+
+export interface AiUsageBreakdownRowDto {
+  providerKey: string;
+  modelName: string;
+  purpose: string;
+  requestCount: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  totalEstimatedCostUsd: number;
+  avgLatencyMs: number;
+}
+
+export interface AiUsageReportDto {
+  totalRequests: number;
+  totalTokens: number;
+  totalEstimatedCostUsd: number;
+  breakdown: AiUsageBreakdownRowDto[];
+}
+
+export interface AiAuditLogDto {
+  aiAuditLogId: number;
+  userId: number;
+  conversationId?: number | null;
+  proposalId?: number | null;
+  eventType: string;
+  toolName: string;
+  menuKey: string;
+  requiredAction: string;
+  targetEntityType?: string | null;
+  targetEntityId?: number | null;
+  outcome: string;
+  detail?: string | null;
+  createdAt: string;
+}

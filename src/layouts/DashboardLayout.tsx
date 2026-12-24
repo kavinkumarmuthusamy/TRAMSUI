@@ -16,6 +16,7 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Truck,
   Users,
   Wallet,
@@ -45,6 +46,12 @@ interface NavAccordionGroup {
 
 const directNavItems: NavLeafItem[] = [
   { label: 'Dashboard', path: ROUTES.DASHBOARD, menuKeys: ['dashboard'], icon: Gauge },
+  {
+    label: 'TRAMS AI',
+    path: ROUTES.AI_ASSISTANT,
+    menuKeys: ['ai_assistant', 'ai_usage', 'expenses', 'vehicles', 'jobs', 'maintenance', 'financials', 'reports'],
+    icon: Sparkles,
+  },
   { label: 'Organizations', path: ROUTES.ORGANIZATIONS, menuKeys: ['organizations'], systemOnly: true, icon: Building2 },
 ];
 
@@ -510,6 +517,16 @@ export const DashboardLayout: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {canAccessAny(['ai_assistant', 'ai_usage', 'expenses', 'vehicles', 'jobs', 'maintenance', 'financials', 'reports']) && (
+              <Link
+                to={ROUTES.AI_ASSISTANT}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent text-accent-ink hover:bg-accent-hover transition-colors"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                {t('TRAMS AI')}
+              </Link>
+            )}
+
             {canAccessAny(['jobs']) && (
               <Link
                 to={ROUTES.JOBS}

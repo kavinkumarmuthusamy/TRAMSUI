@@ -1,0 +1,125 @@
+import api from './api';
+import {
+  AiActionProposalDto,
+  AiAuditLogDto,
+  AiChatResponseDto,
+  AiConfirmActionResponseDto,
+  AiConversationDto,
+  AiFeedbackDto,
+  AiMessageDto,
+  AiMeterAnalyzeResponseDto,
+  AiProviderInfoDto,
+  AiUsageReportDto,
+  ApiResponse,
+} from '../types';
+
+export const aiService = {
+  async getProviders(): Promise<AiProviderInfoDto[]> {
+    const res = await api.get<ApiResponse<AiProviderInfoDto[]>>('/ai/providers');
+    return res.data.data || [];
+  },
+
+  async listConversations(): Promise<AiConversationDto[]> {
+    const res = await api.get<ApiResponse<AiConversationDto[]>>('/ai/conversations');
+    return res.data.data || [];
+  },
+
+  async getMessages(conversationId: number): Promise<AiMessageDto[]> {
+    const res = await api.get<ApiResponse<AiMessageDto[]>>(`/ai/conversations/${conversationId}/messages`);
+    return res.data.data || [];
+  },
+
+  async deleteConversation(conversationId: number): Promise<void> {
+    await api.delete(`/ai/conversations/${conversationId}`);
+  },
+
+  async chat(payload: {
+    conversationId?: number | null;
+    message: string;
+    language: string;
+    preferredProvider?: string;
+    mediaAssetId?: number | null;
+    useRag?: boolean;
+  }): Promise<ApiResponse<AiChatResponseDto>> {
+    const res = await api.post<ApiResponse<AiChatResponseDto>>('/ai/chat', payload);
+    return res.data;
+  },
+
+  async confirmAction(proposalId: number, confirmationToken: string): Promise<ApiResponse<AiConfirmActionResponseDto>> {
+    const res = await api.post<ApiResponse<AiConfirmActionResponseDto>>(`/ai/actions/${proposalId}/confirm`, {
+      confirmationToken,
+    });
+    return res.data;
+  },
+
+  async cancelAction(proposalId: number): Promise<void> {
+    await api.post(`/ai/actions/${proposalId}/cancel`);
+  },
+
+  async analyzeMeterPhoto(params: {
+    file: File;
+    expectedKind?: string;
+    vehicleHint?: string;
+    preferredProvider?: string;
+    language?: string;
+    conversationId?: number | null;
+  }): Promise<AiMeterAnalyzeResponseDto> {
+    const form = new FormData();
+    form.append('file', params.file);
+    form.append('expectedKind', params.expectedKind || 'auto');
+    if (params.vehicleHint) form.append('vehicleHint', params.vehicleHint);
+    if (params.preferredProvider) form.append('preferredProvider', params.preferredProvider);
+    if (params.language) form.append('language', params.language);
+    if (params.conversationId) form.append('conversationId', String(params.conversationId));
+
+    const res = await api.post<ApiResponse<AiMeterAnalyzeResponseDto>>('/ai/meter-readings/analyze', form);
+    return res.data.data;
+  },
+
+  async prepareMeterSave(payload: {
+    conversationId?: number | null;
+    mediaAssetId?: number | null;
+    targetAction: 'update_vehicle_meter_reading' | 'create_maintenance_reading';
+    vehicleId: number;
+    readingValue: number;
+    maintenanceTypeId?: number | null;
+    serviceDate?: string;
+    nextServiceReading?: number | null;
+    notes?: string;
+  }): Promise<AiActionProposalDto> {
+    const res = await api.post<ApiResponse<AiActionProposalDto>>('/ai/meter-readings/prepare-save', payload);
+    return res.data.data;
+  },
+
+  async submitFeedback(payload: {
+    conversationId?: number | null;
+    messageId?: number | null;
+    rating: number;
+    userPrompt: string;
+    assistantResponse: string;
+    correctedGuidance?: string;
+  }): Promise<AiFeedbackDto> {
+    const res = await api.post<ApiResponse<AiFeedbackDto>>('/ai/feedback', payload);
+    return res.data.data;
+  },
+
+  async listFeedback(): Promise<AiFeedbackDto[]> {
+    const res = await api.get<ApiResponse<AiFeedbackDto[]>>('/ai/feedback');
+    return res.data.data || [];
+  },
+
+  async reviewFeedback(feedbackId: number, approve: boolean): Promise<AiFeedbackDto> {
+    const res = await api.patch<ApiResponse<AiFeedbackDto>>(`/ai/feedback/${feedbackId}/review?approve=${approve}`);
+    return res.data.data;
+  },
+
+  async getUsage(days = 30): Promise<AiUsageReportDto> {
+    const res = await api.get<ApiResponse<AiUsageReportDto>>(`/ai/usage?days=${days}`);
+    return res.data.data;
+  },
+
+  async getAudits(): Promise<AiAuditLogDto[]> {
+    const res = await api.get<ApiResponse<AiAuditLogDto[]>>('/ai/audits');
+    return res.data.data || [];
+  },
+};

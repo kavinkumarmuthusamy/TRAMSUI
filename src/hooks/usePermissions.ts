@@ -29,6 +29,10 @@ export const WORKSPACE_ROUTE_MENUS: RouteMenuEntry[] = [
     menuKeys: ['reports', 'vehicle_utilization_report', 'driver_payroll_report'],
   },
   {
+    path: ROUTES.AI_ASSISTANT,
+    menuKeys: ['ai_assistant', 'ai_usage', 'expenses', 'vehicles', 'jobs', 'maintenance', 'financials', 'reports'],
+  },
+  {
     path: ROUTES.AUDIT_LOGS,
     menuKeys: ['audit_logs', 'data_audits', 'client_error_cache', 'login_history', 'table_catalog'],
   },

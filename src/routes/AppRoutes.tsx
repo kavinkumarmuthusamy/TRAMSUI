@@ -25,6 +25,7 @@ import { FinancialsPage } from '../features/financials';
 import { ReportsPage } from '../features/reports';
 import { AuditLogsPage } from '../features/audit-logs';
 import { SettingsPage } from '../features/settings';
+import { AiAssistantPage } from '../features/ai';
 
 const MANAGEMENT_ROLES = ['Developer', 'Owner', 'Admin', 'Manager', 'Dispatcher'];
 
@@ -124,6 +125,14 @@ export const AppRoutes: React.FC = () => {
               }
             />
             <Route
+              path={ROUTES.AI_ASSISTANT}
+              element={
+                <MenuRouteGuard menuKeys={['ai_assistant', 'ai_usage', 'expenses', 'vehicles', 'jobs', 'maintenance', 'financials', 'reports']}>
+                  <AiAssistantPage />
+                </MenuRouteGuard>
+              }
+            />
+            <Route
               path={ROUTES.AUDIT_LOGS}
               element={
                 <MenuRouteGuard menuKeys={['audit_logs', 'data_audits', 'client_error_cache', 'login_history', 'table_catalog']}>
@@ -146,6 +155,7 @@ export const AppRoutes: React.FC = () => {
         <Route element={<RoleBasedRoute allowedRoles={['Driver', ...MANAGEMENT_ROLES]} />}>
           <Route path={ROUTES.DRIVER_PORTAL} element={<DriverLayout />}>
             <Route index element={<JobsPage />} />
+            <Route path="ai" element={<AiAssistantPage />} />
           </Route>
         </Route>
       </Route>
