@@ -12,6 +12,7 @@ import {
   MicOff,
   PanelLeftClose,
   PanelLeftOpen,
+  RefreshCw,
   Send,
   ShieldAlert,
   Sparkles,
@@ -59,6 +60,7 @@ interface UiChatMessage extends AiMessageDto {
   clarificationOptions?: AiClarificationOptionDto[];
   usage?: AiUsageSummaryItemDto | null;
   injectionWarning?: string | null;
+  fallbackNotice?: string | null;
 }
 
 const LANGUAGE_OPTIONS = [
@@ -70,19 +72,19 @@ const LANGUAGE_OPTIONS = [
 
 const STARTER_CARDS = [
   {
+    title: 'Diesel Expense Entry (Tanglish)',
+    prompt: 'TN56 ku diesel 2500 UPI podu',
+    badge: 'Entry + Confirm',
+  },
+  {
+    title: 'New Rental Job Order',
+    prompt: 'Create job for Murugan with TN56 4 hours rate 1200',
+    badge: 'Job Entry',
+  },
+  {
     title: 'Tanglish Expense Query',
     prompt: 'Nethu vehicle expense evlo?',
     badge: 'Tanglish',
-  },
-  {
-    title: 'Update Expense (Preview + Voice Confirm)',
-    prompt: "Change yesterday's diesel expense to 2500",
-    badge: 'RBAC Safe',
-  },
-  {
-    title: 'Fleet & Meter Telemetry',
-    prompt: 'Show active vehicles and latest meter readings',
-    badge: 'Live Tools',
   },
   {
     title: 'Tamil Operations Check',
@@ -114,6 +116,7 @@ export const AiAssistantPage: React.FC = () => {
   const [language, setLanguage] = useState<string>('tanglish');
   const [useRag, setUseRag] = useState<boolean>(true);
   const [autoSpeak, setAutoSpeak] = useState<boolean>(true);
+  const [allowFailover, setAllowFailover] = useState<boolean>(true);
 
   // Conversations & chat state
   const [conversations, setConversations] = useState<AiConversationDto[]>([]);
@@ -317,6 +320,7 @@ export const AiAssistantPage: React.FC = () => {
           preferredProvider: selectedProvider,
           mediaAssetId: attachedMediaId,
           useRag,
+          allowFailover,
         });
 
         const data = apiResp.data;
@@ -340,6 +344,7 @@ export const AiAssistantPage: React.FC = () => {
           clarificationOptions: data.clarificationOptions || [],
           usage: data.usage ?? null,
           injectionWarning: data.injectionWarning ?? null,
+          fallbackNotice: data.fallbackNotice ?? null,
         };
 
         setMessages((prev) => [
@@ -406,6 +411,7 @@ export const AiAssistantPage: React.FC = () => {
       speakProposalAndArmVoice,
       toast,
       useRag,
+      allowFailover,
       voiceLang,
     ]
   );
@@ -856,6 +862,20 @@ export const AiAssistantPage: React.FC = () => {
                 <span className="hidden md:inline">{t('Docs')}</span>
               </button>
 
+              <button
+                type="button"
+                onClick={() => setAllowFailover((p) => !p)}
+                title={t('If Gemini fails, fail over transparently to another enabled AI provider')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
+                  allowFailover
+                    ? 'bg-accent-soft border-accent-border text-accent-text'
+                    : 'bg-canvas border-line text-secondary'
+                }`}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span className="hidden md:inline">{t('Fallback')}</span>
+              </button>
+
               {isTtsSupported && (
                 <button
                   type="button"
@@ -1072,6 +1092,13 @@ export const AiAssistantPage: React.FC = () => {
                                   )}
                                 </button>
                               )}
+                            </div>
+                          )}
+
+                          {msg.fallbackNotice && (
+                            <div className="mb-2 rounded-xl border border-warning/35 bg-warning/10 px-3 py-2 text-[11px] text-warning-text flex items-center gap-1.5">
+                              <RefreshCw className="w-3.5 h-3.5 shrink-0" />
+                              <span>{msg.fallbackNotice}</span>
                             </div>
                           )}
 

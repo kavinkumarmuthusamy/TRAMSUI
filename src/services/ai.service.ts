@@ -6,9 +6,11 @@ import {
   AiConfirmActionResponseDto,
   AiConversationDto,
   AiFeedbackDto,
+  AiKeepAliveStatusDto,
   AiMessageDto,
   AiMeterAnalyzeResponseDto,
   AiProviderInfoDto,
+  AiTrainingExampleCreateDto,
   AiUsageReportDto,
   ApiResponse,
 } from '../types';
@@ -40,6 +42,7 @@ export const aiService = {
     preferredProvider?: string;
     mediaAssetId?: number | null;
     useRag?: boolean;
+    allowFailover?: boolean;
   }): Promise<ApiResponse<AiChatResponseDto>> {
     const res = await api.post<ApiResponse<AiChatResponseDto>>('/ai/chat', payload);
     return res.data;
@@ -121,5 +124,20 @@ export const aiService = {
   async getAudits(): Promise<AiAuditLogDto[]> {
     const res = await api.get<ApiResponse<AiAuditLogDto[]>>('/ai/audits');
     return res.data.data || [];
+  },
+
+  async getHealthStatus(): Promise<AiKeepAliveStatusDto> {
+    const res = await api.get<ApiResponse<AiKeepAliveStatusDto>>('/ai/health-status');
+    return res.data.data;
+  },
+
+  async wakeUp(probeProvider = false): Promise<ApiResponse<AiKeepAliveStatusDto>> {
+    const res = await api.post<ApiResponse<AiKeepAliveStatusDto>>(`/ai/wakeup?probeProvider=${probeProvider}`);
+    return res.data;
+  },
+
+  async createTrainingExample(payload: AiTrainingExampleCreateDto): Promise<AiFeedbackDto> {
+    const res = await api.post<ApiResponse<AiFeedbackDto>>('/ai/training-examples', payload);
+    return res.data.data;
   },
 };

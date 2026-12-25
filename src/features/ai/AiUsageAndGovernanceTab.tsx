@@ -13,7 +13,7 @@ import { Badge, Button, Card } from '@/components/ui';
 import { useTranslation } from '@/hooks/useTranslation';
 import { aiService } from '@/services/ai.service';
 import { useToastStore } from '@/store';
-import type { AiAuditLogDto, AiFeedbackDto, AiUsageReportDto } from '@/types';
+import type { AiAuditLogDto, AiFeedbackDto, AiKeepAliveStatusDto, AiUsageReportDto } from '@/types';
 import { extractErrorMessage } from '@/utils';
 
 interface AiUsageAndGovernanceTabProps {
@@ -63,20 +63,27 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
   const [usage, setUsage] = useState<AiUsageReportDto | null>(null);
   const [feedbackList, setFeedbackList] = useState<AiFeedbackDto[]>([]);
   const [audits, setAudits] = useState<AiAuditLogDto[]>([]);
+  const [keepAlive, setKeepAlive] = useState<AiKeepAliveStatusDto | null>(null);
+  const [wakingAi, setWakingAi] = useState<boolean>(false);
+  const [trainPrompt, setTrainPrompt] = useState<string>('');
+  const [trainGuidance, setTrainGuidance] = useState<string>('');
+  const [savingTraining, setSavingTraining] = useState<boolean>(false);
   const [reviewingId, setReviewingId] = useState<number | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [usageData, feedbackData, auditData] = await Promise.all([
+      const [usageData, feedbackData, auditData, healthData] = await Promise.all([
         canViewUsage ? aiService.getUsage(days) : Promise.resolve(null),
         aiService.listFeedback(),
         canViewAudit ? aiService.getAudits() : Promise.resolve([]),
+        aiService.getHealthStatus().catch(() => null),
       ]);
       setUsage(usageData);
       setFeedbackList(feedbackData);
       setAudits(auditData);
+      if (healthData) setKeepAlive(healthData);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load AI usage and governance logs.'));
     } finally {
@@ -87,6 +94,45 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const handleWakeUpAi = async (probeProvider: boolean) => {
+    setWakingAi(true);
+    try {
+      const res = await aiService.wakeUp(probeProvider);
+      if (res.data) setKeepAlive(res.data);
+      if (res.data?.isReachable) {
+        toast.success(res.data.message || 'TRAMSAI is awake and responding.');
+      } else {
+        toast.error(res.data?.message || 'TRAMSAI did not respond.');
+      }
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Failed to ping TRAMSAI engine.'));
+    } finally {
+      setWakingAi(false);
+    }
+  };
+
+  const handleSaveTrainingRule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const promptExample = trainPrompt.trim();
+    const guidanceRule = trainGuidance.trim();
+    if (!promptExample || !guidanceRule) {
+      toast.error('Enter both an example user phrase and the AI entry rule.');
+      return;
+    }
+    setSavingTraining(true);
+    try {
+      const saved = await aiService.createTrainingExample({ promptExample, guidanceRule });
+      setFeedbackList((prev) => [saved, ...prev]);
+      setTrainPrompt('');
+      setTrainGuidance('');
+      toast.success('Training rule saved and active for TRAMS AI.');
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Unable to save training rule.'));
+    } finally {
+      setSavingTraining(false);
+    }
+  };
 
   const handleReviewFeedback = async (feedbackId: number, approve: boolean) => {
     setReviewingId(feedbackId);
@@ -140,6 +186,85 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
         <div className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger-text">
           {error}
         </div>
+      )}
+
+      {keepAlive && (
+        <Card
+          title="AI Engine Keep-Alive & Connection Test"
+          subtitle={`Scheduled every ${keepAlive.intervalMinutes} min to prevent free-tier idle sleep`}
+          icon={<Activity className="w-4 h-4 text-accent-text" />}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge color={keepAlive.isReachable ? 'green' : keepAlive.status === 'Pending' ? 'amber' : 'red'}>
+                {keepAlive.status}
+              </Badge>
+              <span className="text-secondary">
+                {t('Latency')}: <strong className="text-heading">{keepAlive.latencyMs} ms</strong>
+              </span>
+              <span className="text-secondary">·</span>
+              <span className="text-secondary">
+                {t('RAG Docs')}: <strong className="text-heading">{keepAlive.ragChunksLoaded}</strong>
+              </span>
+              <span className="text-secondary">·</span>
+              <span className="text-secondary">
+                {t('Providers')}:{' '}
+                <strong className="text-heading">
+                  {keepAlive.enabledProviders.length > 0 ? keepAlive.enabledProviders.join(', ') : t('None')}
+                </strong>
+              </span>
+              {keepAlive.nextScheduledCheckUtc && (
+                <>
+                  <span className="text-secondary">·</span>
+                  <span className="text-secondary">
+                    {t('Next Auto Check')}:{' '}
+                    <strong className="text-heading">
+                      {new Date(keepAlive.nextScheduledCheckUtc).toLocaleTimeString()}
+                    </strong>
+                  </span>
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                isLoading={wakingAi}
+                onClick={() => void handleWakeUpAi(false)}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                {t('Wake & Ping API')}
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                isLoading={wakingAi}
+                onClick={() => void handleWakeUpAi(true)}
+              >
+                <Cpu className="w-3.5 h-3.5" />
+                {t('Test Live AI Reply')}
+              </Button>
+            </div>
+          </div>
+
+          {(keepAlive.message || keepAlive.probeReply || keepAlive.fallbackNotice) && (
+            <div className="mt-3 rounded-xl border border-line bg-table-subtle/40 px-3 py-2 text-xs text-ink space-y-1">
+              {keepAlive.message && <p>{keepAlive.message}</p>}
+              {keepAlive.probeReply && (
+                <p className="text-secondary">
+                  {t('AI Probe')}:{' '}
+                  <span className="font-mono text-heading">
+                    [{keepAlive.activeProviderKey}/{keepAlive.activeModelName}] {keepAlive.probeReply}
+                  </span>
+                </p>
+              )}
+              {keepAlive.fallbackNotice && (
+                <p className="text-warning-text">{keepAlive.fallbackNotice}</p>
+              )}
+            </div>
+          )}
+        </Card>
       )}
 
       {canViewUsage && usage && (
@@ -225,6 +350,49 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
             )}
           </Card>
         </>
+      )}
+
+      {canModerateFeedback && (
+        <Card
+          title="Train AI on Company Entry Rules & Shortcuts"
+          subtitle="Teach custom Tanglish/English shortcuts, default categories, or naming rules — active immediately for future AI entries"
+          icon={<MessageSquareHeart className="w-4 h-4 text-accent-text" />}
+        >
+          <form onSubmit={(e) => void handleSaveTrainingRule(e)} className="space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-secondary mb-1">
+                  {t('When user says / types (example phrase)')}
+                </label>
+                <input
+                  type="text"
+                  value={trainPrompt}
+                  onChange={(e) => setTrainPrompt(e.target.value)}
+                  placeholder="e.g. TN56 ku diesel podu"
+                  className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-xs text-heading"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-secondary mb-1">
+                  {t('How TRAMS AI should enter / resolve it')}
+                </label>
+                <input
+                  type="text"
+                  value={trainGuidance}
+                  onChange={(e) => setTrainGuidance(e.target.value)}
+                  placeholder="e.g. Map TN56 to TN 56 1234 under Fuel category (IndianOil)"
+                  className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-xs text-heading"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" size="sm" isLoading={savingTraining}>
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {t('Save & Activate AI Rule')}
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
 
       <Card

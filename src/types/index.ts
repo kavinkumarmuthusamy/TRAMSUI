@@ -1195,6 +1195,7 @@ export interface AiChatResponseDto {
   citations: AiRagCitationDto[];
   usage?: AiUsageSummaryItemDto | null;
   injectionWarning?: string | null;
+  fallbackNotice?: string | null;
 }
 
 export interface AiConfirmActionResponseDto {
@@ -1247,6 +1248,7 @@ export interface AiMeterAnalyzeResponseDto {
   warnings: string[];
   injectionDetected: boolean;
   requiresReview: boolean;
+  fallbackNotice?: string | null;
 }
 
 export interface AiFeedbackDto {
@@ -1298,4 +1300,29 @@ export interface AiAuditLogDto {
   outcome: string;
   detail?: string | null;
   createdAt: string;
+}
+
+export interface AiKeepAliveStatusDto {
+  serviceUrl: string;
+  isReachable: boolean;
+  status: string;
+  latencyMs: number;
+  ragChunksLoaded: number;
+  enabledProviders: string[];
+  failoverEnabled: boolean;
+  checkedAtUtc: string;
+  nextScheduledCheckUtc?: string | null;
+  keepAliveEnabled: boolean;
+  intervalMinutes: number;
+  triggerSource: string;
+  activeProviderKey?: string | null;
+  activeModelName?: string | null;
+  probeReply?: string | null;
+  fallbackNotice?: string | null;
+  message?: string | null;
+}
+
+export interface AiTrainingExampleCreateDto {
+  promptExample: string;
+  guidanceRule: string;
 }

@@ -169,16 +169,31 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
               </div>
             )}
 
-            {meterAnalysis.warnings.length > 0 && (
-              <div className="rounded-xl border border-warning/35 bg-warning/10 p-3 text-xs text-warning-text space-y-1">
-                {meterAnalysis.warnings.map((w, idx) => (
-                  <p key={idx} className="flex items-center gap-1.5">
-                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{w}</span>
-                  </p>
-                ))}
+            {meterAnalysis.fallbackNotice && (
+              <div className="rounded-xl border border-warning/35 bg-warning/10 p-3 flex items-start gap-2.5 text-xs text-warning-text">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold">{t('Automatic provider failover used')}</p>
+                  <p>{meterAnalysis.fallbackNotice}</p>
+                </div>
               </div>
             )}
+
+            {(() => {
+              const remainingWarnings = meterAnalysis.warnings.filter(
+                (w) => w && w !== meterAnalysis.fallbackNotice
+              );
+              return remainingWarnings.length > 0 ? (
+                <div className="rounded-xl border border-warning/35 bg-warning/10 p-3 text-xs text-warning-text space-y-1">
+                  {remainingWarnings.map((w, idx) => (
+                    <p key={idx} className="flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{w}</span>
+                    </p>
+                  ))}
+                </div>
+              ) : null;
+            })()}
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
               <div className="md:col-span-5 space-y-2.5">
