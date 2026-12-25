@@ -50,9 +50,11 @@ import { AiMeterPhotoModal } from './AiMeterPhotoModal';
 import { AiUsageAndGovernanceTab } from './AiUsageAndGovernanceTab';
 import { AiVoiceOverlay, type VoiceOverlayPhase } from './AiVoiceOverlay';
 import {
+  VOICE_PRESET_OPTIONS,
   matchClarificationOptionByVoice,
   parseVoiceDecision,
   useAiVoiceSpeech,
+  type AiVoicePreset,
 } from './useAiVoiceAssistant';
 
 interface UiChatMessage extends AiMessageDto {
@@ -186,7 +188,19 @@ export const AiAssistantPage: React.FC = () => {
     [language]
   );
 
-  const { isTtsSupported, isSpeaking, speak, stopSpeaking, unlockSpeech } = useAiVoiceSpeech();
+  const {
+    isTtsSupported,
+    isSpeaking,
+    availableVoices,
+    selectedVoiceURI,
+    setSelectedVoiceURI,
+    voicePreset,
+    setVoicePreset,
+    previewVoice,
+    speak,
+    stopSpeaking,
+    unlockSpeech,
+  } = useAiVoiceSpeech();
 
   // Keep fresh refs for async speech callbacks
   const activeProposalRef = useRef<AiActionProposalDto | null>(null);
@@ -934,22 +948,60 @@ export const AiAssistantPage: React.FC = () => {
               </button>
 
               {isTtsSupported && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (autoSpeak) stopSpeaking();
-                    setAutoSpeak((p) => !p);
-                  }}
-                  title={autoSpeak ? t('Spoken replies enabled') : t('Spoken replies muted')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
-                    autoSpeak
-                      ? 'bg-success/10 border-success/30 text-success-text'
-                      : 'bg-canvas border-line text-secondary'
-                  }`}
-                >
-                  {autoSpeak ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                  <span className="hidden md:inline">{autoSpeak ? t('Voice On') : t('Voice Off')}</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (autoSpeak) stopSpeaking();
+                      setAutoSpeak((p) => !p);
+                    }}
+                    title={autoSpeak ? t('Spoken replies enabled') : t('Spoken replies muted')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
+                      autoSpeak
+                        ? 'bg-success/10 border-success/30 text-success-text'
+                        : 'bg-canvas border-line text-secondary'
+                    }`}
+                  >
+                    {autoSpeak ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                    <span className="hidden md:inline">{autoSpeak ? t('Voice On') : t('Voice Off')}</span>
+                  </button>
+
+                  <select
+                    aria-label={t('Assistant Voice')}
+                    value={selectedVoiceURI}
+                    onChange={(e) => {
+                      setSelectedVoiceURI(e.target.value);
+                      previewVoice(voiceLang, e.target.value, voicePreset);
+                    }}
+                    title={t('Change assistant voice')}
+                    className="hidden sm:inline-block max-w-[140px] px-2.5 py-1.5 rounded-xl border border-line bg-canvas text-[11px] font-semibold text-heading focus:outline-none cursor-pointer"
+                  >
+                    <option value="auto">{t('Auto Voice')}</option>
+                    {availableVoices.map((v) => (
+                      <option key={v.voiceURI} value={v.voiceURI}>
+                        {v.name} ({v.lang})
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label={t('Voice Tone')}
+                    value={voicePreset}
+                    onChange={(e) => {
+                      const next = e.target.value as AiVoicePreset;
+                      setVoicePreset(next);
+                      previewVoice(voiceLang, selectedVoiceURI, next);
+                    }}
+                    title={t('Change voice tone / speed')}
+                    className="hidden lg:inline-block px-2.5 py-1.5 rounded-xl border border-line bg-canvas text-[11px] font-semibold text-heading focus:outline-none cursor-pointer"
+                  >
+                    {VOICE_PRESET_OPTIONS.map((p) => (
+                      <option key={p.value} value={p.value}>
+                        {t(p.label)}
+                      </option>
+                    ))}
+                  </select>
+                </>
               )}
 
               <button
@@ -1521,6 +1573,19 @@ export const AiAssistantPage: React.FC = () => {
           if (autoSpeak) stopSpeaking();
           setAutoSpeak((p) => !p);
         }}
+        isTtsSupported={isTtsSupported}
+        availableVoices={availableVoices}
+        selectedVoiceURI={selectedVoiceURI}
+        onChangeVoiceURI={(uri) => {
+          setSelectedVoiceURI(uri);
+          previewVoice(voiceLang, uri, voicePreset);
+        }}
+        voicePreset={voicePreset}
+        onChangeVoicePreset={(preset) => {
+          setVoicePreset(preset);
+          previewVoice(voiceLang, selectedVoiceURI, preset);
+        }}
+        onPreviewVoice={() => previewVoice(voiceLang)}
         isListening={isLiveListening}
         isSpeaking={isSpeaking}
         voiceSupported={liveVoiceSupported}

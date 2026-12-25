@@ -17,6 +17,11 @@ import type {
   AiClarificationOptionDto,
   AiProviderInfoDto,
 } from '@/types';
+import {
+  VOICE_PRESET_OPTIONS,
+  type AiVoiceOption,
+  type AiVoicePreset,
+} from './useAiVoiceAssistant';
 
 export type VoiceOverlayPhase =
   | 'idle'
@@ -38,6 +43,13 @@ interface AiVoiceOverlayProps {
   lastAssistantReply: string;
   autoSpeak: boolean;
   onToggleAutoSpeak: () => void;
+  isTtsSupported: boolean;
+  availableVoices: AiVoiceOption[];
+  selectedVoiceURI: string;
+  onChangeVoiceURI: (uri: string) => void;
+  voicePreset: AiVoicePreset;
+  onChangeVoicePreset: (preset: AiVoicePreset) => void;
+  onPreviewVoice: () => void;
   isListening: boolean;
   isSpeaking: boolean;
   voiceSupported: boolean;
@@ -67,6 +79,13 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
   lastAssistantReply,
   autoSpeak,
   onToggleAutoSpeak,
+  isTtsSupported,
+  availableVoices,
+  selectedVoiceURI,
+  onChangeVoiceURI,
+  voicePreset,
+  onChangeVoicePreset,
+  onPreviewVoice,
   isListening,
   isSpeaking,
   voiceSupported,
@@ -151,6 +170,49 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
               </option>
             ))}
           </select>
+
+          {isTtsSupported && (
+            <>
+              <select
+                aria-label={t('Assistant Voice')}
+                value={selectedVoiceURI}
+                onChange={(e) => onChangeVoiceURI(e.target.value)}
+                className="max-w-[170px] px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+              >
+                <option value="auto" className="bg-slate-900 text-white">
+                  {t('Auto Voice')}
+                </option>
+                {availableVoices.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI} className="bg-slate-900 text-white">
+                    {v.name} ({v.lang})
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label={t('Voice Tone')}
+                value={voicePreset}
+                onChange={(e) => onChangeVoicePreset(e.target.value as AiVoicePreset)}
+                className="px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+              >
+                {VOICE_PRESET_OPTIONS.map((p) => (
+                  <option key={p.value} value={p.value} className="bg-slate-900 text-white">
+                    {t(p.label)}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={onPreviewVoice}
+                title={t('Test selected voice')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-cyan-200 transition-colors"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{t('Test')}</span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"

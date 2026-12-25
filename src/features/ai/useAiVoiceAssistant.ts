@@ -2,6 +2,64 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AiClarificationOptionDto } from '@/types';
 
 export type VoiceDecision = 'confirm' | 'cancel' | null;
+export type AiVoicePreset = 'natural' | 'bright' | 'deep' | 'fast';
+
+export interface AiVoiceOption {
+  voiceURI: string;
+  name: string;
+  lang: string;
+  localService: boolean;
+}
+
+export const VOICE_PRESET_OPTIONS: ReadonlyArray<{
+  value: AiVoicePreset;
+  label: string;
+  rate: number;
+  pitch: number;
+}> = [
+  { value: 'natural', label: 'Natural Voice', rate: 1.0, pitch: 1.0 },
+  { value: 'bright', label: 'Soft / Female Tone', rate: 1.03, pitch: 1.16 },
+  { value: 'deep', label: 'Deep / Male Tone', rate: 0.96, pitch: 0.84 },
+  { value: 'fast', label: 'Fast Assistant', rate: 1.18, pitch: 1.0 },
+];
+
+const VOICE_URI_STORAGE_KEY = 'trams_ai_voice_uri';
+const VOICE_PRESET_STORAGE_KEY = 'trams_ai_voice_preset';
+
+function readStoredVoiceURI(): string {
+  try {
+    return localStorage.getItem(VOICE_URI_STORAGE_KEY) || 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+function readStoredVoicePreset(): AiVoicePreset {
+  try {
+    const raw = localStorage.getItem(VOICE_PRESET_STORAGE_KEY) as AiVoicePreset | null;
+    if (raw && VOICE_PRESET_OPTIONS.some((p) => p.value === raw)) return raw;
+  } catch {
+    // ignore
+  }
+  return 'natural';
+}
+
+function mapAndSortVoices(raw: SpeechSynthesisVoice[]): AiVoiceOption[] {
+  const rank = (lang: string): number => {
+    const low = lang.toLowerCase();
+    if (low === 'en-in' || low === 'ta-in' || low === 'hi-in') return 0;
+    if (low.startsWith('ta') || low.startsWith('hi') || low.startsWith('en')) return 1;
+    return 2;
+  };
+  return [...raw]
+    .sort((a, b) => rank(a.lang) - rank(b.lang) || a.name.localeCompare(b.name))
+    .map((v) => ({
+      voiceURI: v.voiceURI || v.name,
+      name: v.name,
+      lang: v.lang,
+      localService: v.localService,
+    }));
+}
 
 const CANCEL_PHRASES = [
   'cancel',
@@ -155,11 +213,33 @@ export function matchClarificationOptionByVoice(
 
 export function useAiVoiceSpeech() {
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [availableVoices, setAvailableVoices] = useState<AiVoiceOption[]>([]);
+  const [selectedVoiceURI, setSelectedVoiceURIState] = useState<string>(readStoredVoiceURI);
+  const [voicePreset, setVoicePresetState] = useState<AiVoicePreset>(readStoredVoicePreset);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const speakTimerRef = useRef<number | null>(null);
   const watchdogTimerRef = useRef<number | null>(null);
   const unlockedRef = useRef(false);
   const isTtsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+  const setSelectedVoiceURI = useCallback((uri: string) => {
+    const val = uri || 'auto';
+    setSelectedVoiceURIState(val);
+    try {
+      localStorage.setItem(VOICE_URI_STORAGE_KEY, val);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const setVoicePreset = useCallback((preset: AiVoicePreset) => {
+    setVoicePresetState(preset);
+    try {
+      localStorage.setItem(VOICE_PRESET_STORAGE_KEY, preset);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const clearTimers = useCallback(() => {
     if (speakTimerRef.current !== null) {
@@ -205,7 +285,12 @@ export function useAiVoiceSpeech() {
   }, [isTtsSupported]);
 
   const speak = useCallback(
-    (text: string, voiceLang = 'en-IN', onEnded?: () => void) => {
+    (
+      text: string,
+      voiceLang = 'en-IN',
+      onEnded?: () => void,
+      override?: { voiceURI?: string; preset?: AiVoicePreset }
+    ) => {
       if (!isTtsSupported) {
         onEnded?.();
         return;
@@ -223,17 +308,27 @@ export function useAiVoiceSpeech() {
         window.speechSynthesis.pending;
       stopSpeaking();
 
+      const activePresetKey = override?.preset ?? voicePreset;
+      const presetCfg =
+        VOICE_PRESET_OPTIONS.find((p) => p.value === activePresetKey) || VOICE_PRESET_OPTIONS[0];
+      const activeURI = override?.voiceURI ?? selectedVoiceURI;
+
       const startSpeak = () => {
         try {
           const utterance = new SpeechSynthesisUtterance(spoken);
           utterance.lang = voiceLang;
-          utterance.rate = 1.02;
-          utterance.pitch = 1.0;
+          utterance.rate = presetCfg.rate;
+          utterance.pitch = presetCfg.pitch;
 
           const voices = window.speechSynthesis.getVoices();
           if (voices.length > 0) {
+            const explicit =
+              activeURI && activeURI !== 'auto'
+                ? voices.find((v) => v.voiceURI === activeURI || v.name === activeURI)
+                : undefined;
             const langPrefix = voiceLang.split('-')[0].toLowerCase();
             const preferred =
+              explicit ||
               voices.find((v) => v.lang.toLowerCase() === voiceLang.toLowerCase()) ||
               voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
               voices.find((v) => v.lang.toLowerCase().includes('en-in')) ||
@@ -280,14 +375,31 @@ export function useAiVoiceSpeech() {
         startSpeak();
       }
     },
-    [clearTimers, isTtsSupported, stopSpeaking]
+    [clearTimers, isTtsSupported, selectedVoiceURI, stopSpeaking, voicePreset]
+  );
+
+  const previewVoice = useCallback(
+    (voiceLang = 'en-IN', nextVoiceURI?: string, nextPreset?: AiVoicePreset) => {
+      unlockSpeech();
+      const sample =
+        voiceLang === 'ta-IN'
+          ? 'வணக்கம்! TRAMS AI குரல் தயாராக உள்ளது.'
+          : voiceLang === 'hi-IN'
+            ? 'नमस्ते! TRAMS AI वॉइस तैयार है।'
+            : 'Vanakkam! TRAMS AI voice assistant is ready.';
+      speak(sample, voiceLang, undefined, { voiceURI: nextVoiceURI, preset: nextPreset });
+    },
+    [speak, unlockSpeech]
   );
 
   useEffect(() => {
     if (!isTtsSupported) return;
     const warmVoices = () => {
       try {
-        window.speechSynthesis.getVoices();
+        const list = window.speechSynthesis.getVoices();
+        if (list.length > 0) {
+          setAvailableVoices(mapAndSortVoices(list));
+        }
       } catch {
         // ignore
       }
@@ -308,6 +420,12 @@ export function useAiVoiceSpeech() {
   return {
     isTtsSupported,
     isSpeaking,
+    availableVoices,
+    selectedVoiceURI,
+    setSelectedVoiceURI,
+    voicePreset,
+    setVoicePreset,
+    previewVoice,
     speak,
     stopSpeaking,
     unlockSpeech,
