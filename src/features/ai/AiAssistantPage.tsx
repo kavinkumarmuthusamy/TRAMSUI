@@ -255,6 +255,7 @@ export const AiAssistantPage: React.FC = () => {
         const firstEnabled = provList.value.find((p) => p.enabled);
         if (firstEnabled) {
           setSelectedProvider(firstEnabled.providerKey);
+          setChatError(null);
         } else if (provList.value.length > 0) {
           setChatError(
             provList.value[0].reason ||
@@ -287,6 +288,24 @@ export const AiAssistantPage: React.FC = () => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, activeProposal, sending]);
 
+  const handleRetryAiConnection = useCallback(async () => {
+    setChatError(null);
+    try {
+      const wakeRes = await aiService.wakeUp(false);
+      await loadInitial();
+      if (wakeRes.data?.isReachable) {
+        toast.success(wakeRes.data.message || 'TRAMSAI connected.');
+      } else if (wakeRes.data?.message) {
+        setChatError(wakeRes.data.message);
+        toast.error(wakeRes.data.message);
+      }
+    } catch (err) {
+      const msg = extractErrorMessage(err, 'Unable to reach TRAMSAI engine.');
+      setChatError(msg);
+      toast.error(msg);
+    }
+  }, [loadInitial, toast]);
+
   const sendMessageText = useCallback(
     async (textOverride?: string, opts?: { fromVoice?: boolean }) => {
       const trimmed = (textOverride ?? inputText).trim();
@@ -294,7 +313,20 @@ export const AiAssistantPage: React.FC = () => {
 
       const fromVoice = Boolean(opts?.fromVoice);
       const currentProviderInfo = providers.find((p) => p.providerKey === selectedProvider);
-      if (providers.length > 0 && currentProviderInfo && !currentProviderInfo.enabled) {
+      const anyEnabledProvider = providers.some((p) => p.enabled);
+      const isReachabilityError = /unreachable|not reachable|retry|wake|timed out|401|auth/i.test(
+        currentProviderInfo?.reason || ''
+      );
+
+      // Do not permanently lock chat/voice if initial provider fetch only timed out or hit cold start;
+      // also allow failover to another enabled provider when allowFailover is active.
+      if (
+        providers.length > 0 &&
+        currentProviderInfo &&
+        !currentProviderInfo.enabled &&
+        !isReachabilityError &&
+        (!allowFailover || !anyEnabledProvider)
+      ) {
         const msg =
           currentProviderInfo.reason ||
           `${currentProviderInfo.displayName} is disabled until its API key is configured.`;
@@ -344,6 +376,9 @@ export const AiAssistantPage: React.FC = () => {
 
         setActiveConversationId(data.conversationId);
         setAttachedMediaId(null);
+        if (!providers.some((p) => p.enabled)) {
+          void aiService.getProviders().then(setProviders).catch(() => undefined);
+        }
 
         const assistantMsg: UiChatMessage = {
           messageId: data.messageId,
@@ -1367,11 +1402,20 @@ export const AiAssistantPage: React.FC = () => {
             )}
 
             {chatError && (
-              <div className="border-t border-danger/30 bg-danger/10 px-4 py-2 text-xs text-danger-text flex items-center justify-between">
-                <span>{chatError}</span>
-                <button type="button" onClick={() => setChatError(null)}>
-                  <X className="w-3.5 h-3.5" />
-                </button>
+              <div className="border-t border-danger/30 bg-danger/10 px-4 py-2 text-xs text-danger-text flex items-center justify-between gap-2">
+                <span className="flex-1">{chatError}</span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void handleRetryAiConnection()}
+                    className="px-2 py-0.5 rounded-md border border-danger/40 bg-surface hover:bg-subtle font-semibold"
+                  >
+                    {t('Wake & Retry')}
+                  </button>
+                  <button type="button" onClick={() => setChatError(null)} aria-label={t('Dismiss')}>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             )}
 

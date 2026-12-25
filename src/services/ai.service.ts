@@ -17,7 +17,7 @@ import {
 
 export const aiService = {
   async getProviders(): Promise<AiProviderInfoDto[]> {
-    const res = await api.get<ApiResponse<AiProviderInfoDto[]>>('/ai/providers');
+    const res = await api.get<ApiResponse<AiProviderInfoDto[]>>('/ai/providers', { timeout: 95000 });
     return res.data.data || [];
   },
 
@@ -44,7 +44,7 @@ export const aiService = {
     useRag?: boolean;
     allowFailover?: boolean;
   }): Promise<ApiResponse<AiChatResponseDto>> {
-    const res = await api.post<ApiResponse<AiChatResponseDto>>('/ai/chat', payload);
+    const res = await api.post<ApiResponse<AiChatResponseDto>>('/ai/chat', payload, { timeout: 95000 });
     return res.data;
   },
 
@@ -75,7 +75,9 @@ export const aiService = {
     if (params.language) form.append('language', params.language);
     if (params.conversationId) form.append('conversationId', String(params.conversationId));
 
-    const res = await api.post<ApiResponse<AiMeterAnalyzeResponseDto>>('/ai/meter-readings/analyze', form);
+    const res = await api.post<ApiResponse<AiMeterAnalyzeResponseDto>>('/ai/meter-readings/analyze', form, {
+      timeout: 95000,
+    });
     return res.data.data;
   },
 
@@ -132,7 +134,11 @@ export const aiService = {
   },
 
   async wakeUp(probeProvider = false): Promise<ApiResponse<AiKeepAliveStatusDto>> {
-    const res = await api.post<ApiResponse<AiKeepAliveStatusDto>>(`/ai/wakeup?probeProvider=${probeProvider}`);
+    const res = await api.post<ApiResponse<AiKeepAliveStatusDto>>(
+      `/ai/wakeup?probeProvider=${probeProvider}`,
+      undefined,
+      { timeout: 95000 }
+    );
     return res.data;
   },
 
