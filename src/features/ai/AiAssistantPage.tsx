@@ -903,16 +903,16 @@ export const AiAssistantPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-1.5">
           {activeTab === 'chat' && (
             <>
-              <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-line bg-canvas text-[11px] font-semibold text-heading">
+              <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-line bg-input-bg text-[11px] font-semibold text-heading">
                 <Globe className="w-3.5 h-3.5 text-accent-text" />
                 <select
                   aria-label={t('Language')}
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  className="bg-transparent focus:outline-none cursor-pointer"
+                  className="bg-input-bg text-heading focus:outline-none cursor-pointer"
                 >
                   {LANGUAGE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
+                    <option key={opt.value} value={opt.value} className="bg-surface text-heading">
                       {opt.label}
                     </option>
                   ))}
@@ -974,11 +974,13 @@ export const AiAssistantPage: React.FC = () => {
                       previewVoice(voiceLang, e.target.value, voicePreset);
                     }}
                     title={t('Change assistant voice')}
-                    className="hidden sm:inline-block max-w-[140px] px-2.5 py-1.5 rounded-xl border border-line bg-canvas text-[11px] font-semibold text-heading focus:outline-none cursor-pointer"
+                    className="hidden sm:inline-block max-w-[140px] px-2.5 py-1.5 rounded-xl border border-line bg-input-bg text-[11px] font-semibold text-heading focus:outline-none cursor-pointer"
                   >
-                    <option value="auto">{t('Auto Voice')}</option>
+                    <option value="auto" className="bg-surface text-heading">
+                      {t('Auto Voice')}
+                    </option>
                     {availableVoices.map((v) => (
-                      <option key={v.voiceURI} value={v.voiceURI}>
+                      <option key={v.voiceURI} value={v.voiceURI} className="bg-surface text-heading">
                         {v.name} ({v.lang})
                       </option>
                     ))}
@@ -993,10 +995,10 @@ export const AiAssistantPage: React.FC = () => {
                       previewVoice(voiceLang, selectedVoiceURI, next);
                     }}
                     title={t('Change voice tone / speed')}
-                    className="hidden lg:inline-block px-2.5 py-1.5 rounded-xl border border-line bg-canvas text-[11px] font-semibold text-heading focus:outline-none cursor-pointer"
+                    className="hidden lg:inline-block px-2.5 py-1.5 rounded-xl border border-line bg-input-bg text-[11px] font-semibold text-heading focus:outline-none cursor-pointer"
                   >
                     {VOICE_PRESET_OPTIONS.map((p) => (
-                      <option key={p.value} value={p.value}>
+                      <option key={p.value} value={p.value} className="bg-surface text-heading">
                         {t(p.label)}
                       </option>
                     ))}
@@ -1117,7 +1119,7 @@ export const AiAssistantPage: React.FC = () => {
                         className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full trams-siri-orb flex items-center justify-center shadow-[0_10px_40px_rgba(8,145,178,0.35)] hover:scale-105 transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/50"
                         aria-label={t('Launch Voice Mode')}
                       >
-                        <span className="w-[74px] h-[74px] sm:w-[88px] sm:h-[88px] rounded-full bg-surface/90 backdrop-blur-md flex flex-col items-center justify-center gap-1 border border-white/40">
+                        <span className="w-[74px] h-[74px] sm:w-[88px] sm:h-[88px] rounded-full bg-surface/95 backdrop-blur-md flex flex-col items-center justify-center gap-1 border border-line-strong">
                           <Mic className="w-7 h-7 text-accent-text" />
                           <span className="text-[9px] font-bold uppercase tracking-wider text-heading">
                             {t('Voice Live')}
@@ -1127,7 +1129,7 @@ export const AiAssistantPage: React.FC = () => {
                     </div>
 
                     <div className="space-y-1.5 max-w-lg">
-                      <h2 className="text-xl sm:text-2xl font-bold tracking-tight bg-gradient-to-r from-heading via-accent-text to-purple-600 bg-clip-text text-transparent">
+                      <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-heading">
                         {t('Vanakkam')}, {firstName}!
                       </h2>
                       <p className="text-xs sm:text-sm text-secondary leading-relaxed">
@@ -1163,14 +1165,14 @@ export const AiAssistantPage: React.FC = () => {
                     return (
                       <div key={msg.messageId} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
                         <div
-                          className={`max-w-[90%] sm:max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words ${
+                          className={`max-w-[90%] sm:max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words shadow-sm ${
                             isUser
-                              ? 'bg-gradient-to-br from-accent to-accent-hover text-accent-ink rounded-br-md shadow-sm'
-                              : 'bg-canvas/85 border border-line text-ink rounded-tl-md'
+                              ? 'bg-accent text-accent-ink rounded-br-md'
+                              : 'bg-elevated border border-line-strong/80 text-heading rounded-tl-md'
                           }`}
                         >
                           {!isUser && (
-                            <div className="flex items-center justify-between gap-2 mb-1.5 pb-1.5 border-b border-line/60">
+                            <div className="flex items-center justify-between gap-2 mb-1.5 pb-1.5 border-b border-line">
                               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-heading">
                                 <span className="w-4 h-4 rounded-full trams-siri-orb inline-flex items-center justify-center">
                                   <Sparkles className="w-2.5 h-2.5 text-white" />
@@ -1409,7 +1411,7 @@ export const AiAssistantPage: React.FC = () => {
                 )}
 
                 {sending && (
-                  <div className="flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-canvas border border-line w-fit text-xs text-secondary">
+                  <div className="flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-elevated border border-line-strong w-fit text-xs font-medium text-heading">
                     <span className="w-5 h-5 rounded-full trams-siri-orb inline-flex items-center justify-center">
                       <Sparkles className="w-3 h-3 text-white" />
                     </span>
@@ -1425,7 +1427,7 @@ export const AiAssistantPage: React.FC = () => {
             </div>
 
             {feedbackTarget && (
-              <div className="border-t border-line bg-table-subtle/75 px-4 py-2.5">
+              <div className="border-t border-line bg-elevated px-4 py-2.5">
                 <div className="max-w-3xl mx-auto space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-heading">
@@ -1433,7 +1435,7 @@ export const AiAssistantPage: React.FC = () => {
                         ? t('Positive Feedback & Optional Guidance')
                         : t('Suggest a Correction (Requires Admin Approval Before RAG Use)')}
                     </span>
-                    <button type="button" onClick={() => setFeedbackTarget(null)} className="text-secondary hover:text-ink">
+                    <button type="button" onClick={() => setFeedbackTarget(null)} className="text-secondary hover:text-heading">
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -1443,7 +1445,7 @@ export const AiAssistantPage: React.FC = () => {
                       value={correctionText}
                       onChange={(e) => setCorrectionText(e.target.value)}
                       placeholder={t('Optional correction or clarification for future answers...')}
-                      className="flex-1 px-3 py-1.5 rounded-xl border border-line bg-surface text-xs text-ink"
+                      className="flex-1 px-3 py-1.5 rounded-xl border border-input-border bg-input-bg text-xs text-heading placeholder:text-secondary"
                     />
                     <Button size="sm" isLoading={submittingFeedback} onClick={() => void handleSubmitFeedback()}>
                       {t('Submit')}
@@ -1489,7 +1491,7 @@ export const AiAssistantPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="flex items-center gap-1.5 sm:gap-2 rounded-full border border-line-strong bg-canvas/90 px-2.5 py-1.5 shadow-card focus-within:ring-2 focus-within:ring-accent/40 focus-within:border-accent transition-all">
+                <div className="flex items-center gap-1.5 sm:gap-2 rounded-full border border-input-border bg-input-bg px-2.5 py-1.5 shadow-card focus-within:ring-2 focus-within:ring-accent/40 focus-within:border-accent transition-all">
                   <button
                     type="button"
                     onClick={() => setMeterModalOpen(true)}
@@ -1525,7 +1527,7 @@ export const AiAssistantPage: React.FC = () => {
                         ? 'Ask TRAMS AI (e.g. Nethu vehicle expense evlo?)...'
                         : t('Ask anything or tap the glowing orb to speak...')
                     }
-                    className="flex-1 min-w-0 bg-transparent px-2 py-1.5 text-sm text-ink placeholder:text-muted focus:outline-none"
+                    className="flex-1 min-w-0 bg-transparent px-2 py-1.5 text-sm text-heading placeholder:text-secondary focus:outline-none"
                   />
 
                   <button

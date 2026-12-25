@@ -134,7 +134,8 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={t('TRAMS AI Voice Studio')}
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-slate-950/92 backdrop-blur-2xl text-white p-4 sm:p-6 overflow-y-auto"
+      style={{ backgroundColor: 'rgba(2, 6, 23, 0.97)' }}
+      className="fixed inset-0 z-50 flex flex-col justify-between bg-slate-950/[0.97] backdrop-blur-2xl text-white p-4 sm:p-6 overflow-y-auto"
     >
       {/* Top Bar */}
       <div className="max-w-4xl w-full mx-auto flex flex-wrap items-center justify-between gap-3">
@@ -143,15 +144,15 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             <Sparkles className="w-4 h-4 text-white" />
           </div>
           <div>
-            <p className="text-sm font-bold tracking-tight flex items-center gap-2">
+            <p className="text-sm font-bold tracking-tight flex items-center gap-2 text-white">
               <span>TRAMS AI Live</span>
               {activeProvider && (
-                <span className="px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-mono font-medium text-cyan-200">
+                <span className="px-2 py-0.5 rounded-full bg-slate-900 border border-white/25 text-[10px] font-mono font-medium text-cyan-300">
                   {activeProvider.displayName}
                 </span>
               )}
             </p>
-            <p className="text-[11px] text-slate-300">
+            <p className="text-[11px] text-slate-200">
               {t('Apple Siri & Gemini-style hands-free voice workspace')}
             </p>
           </div>
@@ -162,7 +163,8 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             aria-label={t('Voice language')}
             value={language}
             onChange={(e) => onChangeLanguage(e.target.value)}
-            className="px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+            style={{ colorScheme: 'dark' }}
+            className="px-3 py-1.5 rounded-full bg-slate-900 border border-white/25 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
           >
             {languageOptions.map((opt) => (
               <option key={opt.value} value={opt.value} className="bg-slate-900 text-white">
@@ -177,7 +179,8 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 aria-label={t('Assistant Voice')}
                 value={selectedVoiceURI}
                 onChange={(e) => onChangeVoiceURI(e.target.value)}
-                className="max-w-[170px] px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                style={{ colorScheme: 'dark' }}
+                className="max-w-[170px] px-3 py-1.5 rounded-full bg-slate-900 border border-white/25 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
               >
                 <option value="auto" className="bg-slate-900 text-white">
                   {t('Auto Voice')}
@@ -193,7 +196,8 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 aria-label={t('Voice Tone')}
                 value={voicePreset}
                 onChange={(e) => onChangeVoicePreset(e.target.value as AiVoicePreset)}
-                className="px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                style={{ colorScheme: 'dark' }}
+                className="px-3 py-1.5 rounded-full bg-slate-900 border border-white/25 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
               >
                 {VOICE_PRESET_OPTIONS.map((p) => (
                   <option key={p.value} value={p.value} className="bg-slate-900 text-white">
@@ -206,7 +210,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 type="button"
                 onClick={onPreviewVoice}
                 title={t('Test selected voice')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-cyan-200 transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-white/25 text-xs font-semibold text-cyan-300 transition-colors"
               >
                 <Volume2 className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{t('Test')}</span>
@@ -219,8 +223,8 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             onClick={onToggleAutoSpeak}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
               autoSpeak
-                ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200'
-                : 'bg-white/10 border-white/20 text-slate-300'
+                ? 'bg-cyan-500/25 border-cyan-400/60 text-cyan-200'
+                : 'bg-slate-900 border-white/25 text-slate-200'
             }`}
           >
             {autoSpeak ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
@@ -231,7 +235,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t('Close voice mode')}
-            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 inline-flex items-center justify-center text-white transition-colors"
+            className="w-9 h-9 rounded-full bg-slate-900 hover:bg-slate-800 border border-white/25 inline-flex items-center justify-center text-white transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -260,15 +264,15 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             aria-label={isListening ? t('Stop listening') : t('Start listening')}
             className={`relative w-32 h-32 sm:w-40 sm:h-40 rounded-full flex items-center justify-center shadow-[0_0_60px_rgba(34,211,238,0.45)] transition-all duration-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300 ${orbClass}`}
           >
-            <span className="w-24 h-24 sm:w-30 sm:h-30 rounded-full bg-slate-950/55 backdrop-blur-md border border-white/25 flex flex-col items-center justify-center gap-1.5">
+            <span className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/30 flex flex-col items-center justify-center gap-1.5">
               {isSpeaking ? (
                 <Volume2 className="w-8 h-8 text-emerald-300 animate-pulse" />
               ) : isListening ? (
-                <Mic className="w-8 h-8 text-cyan-200" />
+                <Mic className="w-8 h-8 text-cyan-300" />
               ) : (
-                <Mic className="w-8 h-8 text-white/90" />
+                <Mic className="w-8 h-8 text-white" />
               )}
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-white/80">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-white">
                 {isSpeaking ? t('Tap to interrupt') : isListening ? t('Tap to stop') : t('Tap to talk')}
               </span>
             </span>
@@ -288,29 +292,29 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
               className={`w-1.5 rounded-full transition-all duration-200 ${
                 isListening || isSpeaking || phase === 'thinking'
                   ? 'h-7 trams-wave-bar bg-gradient-to-t from-cyan-400 via-blue-400 to-purple-400'
-                  : 'h-2 bg-white/25'
+                  : 'h-2 bg-white/30'
               }`}
             />
           ))}
         </div>
 
         <div className="space-y-2 w-full">
-          <p className="text-sm font-semibold text-cyan-200 tracking-wide">{statusHeadline}</p>
+          <p className="text-sm font-semibold text-cyan-300 tracking-wide">{statusHeadline}</p>
 
           {(liveTranscript || lastUserPrompt) && (
-            <div className="rounded-2xl bg-white/8 border border-white/15 px-4 py-3 text-base sm:text-lg font-medium text-white backdrop-blur-md">
+            <div className="rounded-2xl bg-slate-900/95 border border-white/25 px-4 py-3 text-base sm:text-lg font-medium text-white shadow-lg">
               “{liveTranscript || lastUserPrompt}”
             </div>
           )}
 
           {voiceError && (
-            <p className="text-xs text-rose-300 bg-rose-500/15 border border-rose-400/30 rounded-xl px-3 py-2">
+            <p className="text-xs font-medium text-rose-200 bg-rose-950/90 border border-rose-400/50 rounded-xl px-3 py-2">
               {voiceError}
             </p>
           )}
 
           {!voiceSupported && (
-            <p className="text-xs text-amber-200 bg-amber-500/15 border border-amber-400/35 rounded-xl px-3 py-2">
+            <p className="text-xs font-medium text-amber-100 bg-amber-950/90 border border-amber-400/50 rounded-xl px-3 py-2">
               {t('Live browser speech recognition is unavailable here. Open over HTTPS in Google Chrome, Edge, or Safari with mic access enabled, or switch to Keyboard Chat.')}
             </p>
           )}
@@ -319,10 +323,10 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
         {/* Voice Confirmation Card inside Overlay */}
         {pendingProposal && (
           <div
-            className={`w-full text-left rounded-2xl border p-4 sm:p-5 backdrop-blur-xl space-y-3 ${
+            className={`w-full text-left rounded-2xl border p-4 sm:p-5 backdrop-blur-xl space-y-3 shadow-xl ${
               pendingProposal.isDestructive
-                ? 'bg-rose-950/60 border-rose-400/50'
-                : 'bg-slate-900/90 border-cyan-400/45'
+                ? 'bg-rose-950/90 border-rose-400/60'
+                : 'bg-slate-900/95 border-cyan-400/50'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -330,7 +334,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 <Badge color={pendingProposal.isDestructive ? 'red' : 'blue'}>
                   {pendingProposal.isDestructive ? 'Voice Destructive Confirm' : 'Voice Confirmation'}
                 </Badge>
-                <span className="text-xs text-slate-300 font-mono">
+                <span className="text-xs text-slate-200 font-mono">
                   {pendingProposal.companyName} · {pendingProposal.recordLabel}
                 </span>
               </div>
@@ -345,10 +349,10 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             <p className="text-sm font-semibold text-white">{pendingProposal.summary}</p>
 
             {pendingProposal.changes.length > 0 && (
-              <div className="rounded-xl border border-white/15 bg-black/30 overflow-hidden text-xs">
+              <div className="rounded-xl border border-white/20 bg-slate-950/90 overflow-hidden text-xs">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-white/10 text-slate-300">
+                    <tr className="border-b border-white/15 text-slate-200">
                       <th className="py-1.5 px-3">{t('Field')}</th>
                       <th className="py-1.5 px-3">{t('Before')}</th>
                       <th className="py-1.5 px-3">{t('After')}</th>
@@ -357,8 +361,8 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                   <tbody className="divide-y divide-white/10">
                     {pendingProposal.changes.map((c, idx) => (
                       <tr key={idx}>
-                        <td className="py-1.5 px-3 font-medium text-slate-200">{c.field}</td>
-                        <td className="py-1.5 px-3 text-slate-400">{c.before ?? '-'}</td>
+                        <td className="py-1.5 px-3 font-medium text-slate-100">{c.field}</td>
+                        <td className="py-1.5 px-3 text-slate-300">{c.before ?? '-'}</td>
                         <td className="py-1.5 px-3 font-semibold text-cyan-300">{c.after ?? '-'}</td>
                       </tr>
                     ))}
@@ -368,7 +372,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <p className="text-[11px] text-slate-300">
+              <p className="text-[11px] text-slate-200">
                 {pendingProposal.isDestructive
                   ? t('Say "Confirm delete" or tap Confirm Delete below')
                   : t('Say "Confirm" / "Yes" / "Seri" to save, or "Cancel" / "Venaam"')}
@@ -394,8 +398,8 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
 
         {/* Voice Clarification Chips */}
         {clarificationOptions.length > 0 && !pendingProposal && (
-          <div className="w-full text-left rounded-2xl border border-white/15 bg-white/8 p-4 space-y-2.5">
-            <p className="text-xs font-semibold text-cyan-200">
+          <div className="w-full text-left rounded-2xl border border-cyan-400/35 bg-slate-900/95 p-4 space-y-2.5 shadow-lg">
+            <p className="text-xs font-semibold text-cyan-300">
               {t('Select an option by tapping or saying "Option 1", "Option 2"...')}
             </p>
             <div className="flex flex-wrap gap-2">
@@ -404,7 +408,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                   key={`${opt.value}-${idx}`}
                   type="button"
                   onClick={() => onSelectClarification(opt.value)}
-                  className="px-3 py-2 rounded-xl border border-cyan-400/35 bg-cyan-500/15 hover:bg-cyan-500/30 text-xs font-semibold text-white text-left transition-colors"
+                  className="px-3 py-2 rounded-xl border border-cyan-400/45 bg-cyan-950/75 hover:bg-cyan-900/80 text-xs font-semibold text-white text-left transition-colors"
                 >
                   <span className="text-cyan-300 mr-1.5 font-mono">#{idx + 1}</span>
                   {opt.label}
@@ -416,7 +420,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
 
         {/* Assistant Reply Caption */}
         {lastAssistantReply && !pendingProposal && (
-          <div className="w-full text-left rounded-2xl bg-white/6 border border-white/12 px-4 py-3.5 text-sm text-slate-100 leading-relaxed max-h-44 overflow-y-auto whitespace-pre-wrap">
+          <div className="w-full text-left rounded-2xl bg-slate-900/95 border border-white/25 px-4 py-3.5 text-sm text-white leading-relaxed max-h-44 overflow-y-auto whitespace-pre-wrap shadow-lg">
             {lastAssistantReply}
           </div>
         )}
@@ -427,7 +431,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition-colors"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-slate-900 hover:bg-slate-800 border border-white/25 text-xs font-semibold text-white transition-colors"
         >
           <Keyboard className="w-4 h-4" />
           {t('Switch to Keyboard Chat')}
@@ -440,8 +444,8 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             disabled={confirmingProposal || phase === 'thinking'}
             className={`inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-semibold border transition-colors ${
               isListening
-                ? 'bg-rose-500/85 hover:bg-rose-500 border-rose-300/40 text-white'
-                : 'bg-cyan-500 hover:bg-cyan-400 border-cyan-300/50 text-slate-950'
+                ? 'bg-rose-600 hover:bg-rose-500 border-rose-300/60 text-white'
+                : 'bg-cyan-400 hover:bg-cyan-300 border-cyan-200 text-slate-950'
             }`}
           >
             {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
@@ -453,7 +457,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
           <button
             type="button"
             onClick={onStopSpeaking}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-xs font-semibold text-amber-200 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-950/90 hover:bg-amber-900 border border-amber-400/50 text-xs font-semibold text-amber-200 transition-colors"
           >
             <VolumeX className="w-4 h-4" />
             {t('Mute Reply')}
