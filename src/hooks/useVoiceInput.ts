@@ -98,9 +98,14 @@ export function useVoiceInput({
   }, []);
 
   const startListening = useCallback(() => {
+    if (typeof window !== 'undefined' && !window.isSecureContext) {
+      setError('Microphone voice input requires an HTTPS URL or localhost.');
+      return;
+    }
+
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
-      setError('Voice recognition is not supported in this browser.');
+      setError('Voice recognition is not supported in this browser. Open in Google Chrome, Microsoft Edge, or Safari.');
       return;
     }
 
@@ -154,7 +159,13 @@ export function useVoiceInput({
 
     recognition.onerror = (evt) => {
       if (recognitionRef.current !== recognition) return;
-      if (evt.error !== 'no-speech' && evt.error !== 'aborted') {
+      if (evt.error === 'not-allowed' || evt.error === 'service-not-allowed') {
+        setError('Microphone permission denied or blocked by browser settings. Allow microphone access and retry.');
+      } else if (evt.error === 'audio-capture') {
+        setError('No working microphone was detected on this device.');
+      } else if (evt.error === 'network') {
+        setError('Browser speech recognition service failed to connect. Check internet connection or use Chrome/Edge.');
+      } else if (evt.error !== 'no-speech' && evt.error !== 'aborted') {
         setError(`Mic error: ${evt.error}`);
       }
       setIsListening(false);
@@ -171,7 +182,9 @@ export function useVoiceInput({
       recognition.start();
       setIsListening(true);
     } catch {
+      recognitionRef.current = null;
       setIsListening(false);
+      setError('Unable to start microphone. Tap the mic again or allow microphone permission.');
     }
   }, [interimResults, langOverride, resolvedSpeechLang]);
 

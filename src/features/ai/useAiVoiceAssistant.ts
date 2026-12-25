@@ -156,17 +156,52 @@ export function matchClarificationOptionByVoice(
 export function useAiVoiceSpeech() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const speakTimerRef = useRef<number | null>(null);
+  const watchdogTimerRef = useRef<number | null>(null);
+  const unlockedRef = useRef(false);
   const isTtsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
+  const clearTimers = useCallback(() => {
+    if (speakTimerRef.current !== null) {
+      window.clearTimeout(speakTimerRef.current);
+      speakTimerRef.current = null;
+    }
+    if (watchdogTimerRef.current !== null) {
+      window.clearTimeout(watchdogTimerRef.current);
+      watchdogTimerRef.current = null;
+    }
+  }, []);
+
   const stopSpeaking = useCallback(() => {
+    clearTimers();
+    utteranceRef.current = null;
+    setIsSpeaking(false);
     if (!isTtsSupported) return;
     try {
-      window.speechSynthesis.cancel();
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
     } catch {
       // ignore
     }
-    utteranceRef.current = null;
-    setIsSpeaking(false);
+  }, [clearTimers, isTtsSupported]);
+
+  // Must be called synchronously inside a tap/click handler so hosted browsers unlock async TTS.
+  const unlockSpeech = useCallback(() => {
+    if (!isTtsSupported || unlockedRef.current) return;
+    try {
+      window.speechSynthesis.getVoices();
+      const primer = new SpeechSynthesisUtterance(' ');
+      primer.volume = 0;
+      primer.rate = 10;
+      primer.onend = () => {
+        unlockedRef.current = true;
+      };
+      window.speechSynthesis.speak(primer);
+      unlockedRef.current = true;
+    } catch {
+      // ignore
+    }
   }, [isTtsSupported]);
 
   const speak = useCallback(
@@ -182,64 +217,99 @@ export function useAiVoiceSpeech() {
         return;
       }
 
+      const wasBusy =
+        Boolean(utteranceRef.current) ||
+        window.speechSynthesis.speaking ||
+        window.speechSynthesis.pending;
       stopSpeaking();
 
-      try {
-        const utterance = new SpeechSynthesisUtterance(spoken);
-        utterance.lang = voiceLang;
-        utterance.rate = 1.02;
-        utterance.pitch = 1.0;
+      const startSpeak = () => {
+        try {
+          const utterance = new SpeechSynthesisUtterance(spoken);
+          utterance.lang = voiceLang;
+          utterance.rate = 1.02;
+          utterance.pitch = 1.0;
 
-        const voices = window.speechSynthesis.getVoices();
-        if (voices.length > 0) {
-          const langPrefix = voiceLang.split('-')[0].toLowerCase();
-          const preferred =
-            voices.find((v) => v.lang.toLowerCase() === voiceLang.toLowerCase()) ||
-            voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
-            voices.find((v) => v.lang.toLowerCase().includes('en-in')) ||
-            voices.find((v) => v.default);
-          if (preferred) utterance.voice = preferred;
+          const voices = window.speechSynthesis.getVoices();
+          if (voices.length > 0) {
+            const langPrefix = voiceLang.split('-')[0].toLowerCase();
+            const preferred =
+              voices.find((v) => v.lang.toLowerCase() === voiceLang.toLowerCase()) ||
+              voices.find((v) => v.lang.toLowerCase().startsWith(langPrefix)) ||
+              voices.find((v) => v.lang.toLowerCase().includes('en-in')) ||
+              voices.find((v) => v.default);
+            if (preferred) utterance.voice = preferred;
+          }
+
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            clearTimers();
+            utteranceRef.current = null;
+            setIsSpeaking(false);
+            onEnded?.();
+          };
+
+          utterance.onstart = () => setIsSpeaking(true);
+          utterance.onend = finish;
+          utterance.onerror = finish;
+
+          utteranceRef.current = utterance;
+          setIsSpeaking(true);
+
+          // Safety watchdog: if mobile/hosted Chrome drops onend, never freeze in 'speaking' state.
+          const maxWaitMs = Math.max(4500, Math.min(28000, spoken.length * 100));
+          watchdogTimerRef.current = window.setTimeout(finish, maxWaitMs);
+
+          window.speechSynthesis.speak(utterance);
+          if (window.speechSynthesis.paused) {
+            window.speechSynthesis.resume();
+          }
+        } catch {
+          clearTimers();
+          setIsSpeaking(false);
+          onEnded?.();
         }
+      };
 
-        utterance.onstart = () => setIsSpeaking(true);
-        utterance.onend = () => {
-          utteranceRef.current = null;
-          setIsSpeaking(false);
-          onEnded?.();
-        };
-        utterance.onerror = () => {
-          utteranceRef.current = null;
-          setIsSpeaking(false);
-          onEnded?.();
-        };
-
-        utteranceRef.current = utterance;
-        setIsSpeaking(true);
-        window.speechSynthesis.speak(utterance);
-      } catch {
-        setIsSpeaking(false);
-        onEnded?.();
+      // Yield briefly after cancel() to avoid Chromium dropping the newly queued utterance.
+      if (wasBusy) {
+        speakTimerRef.current = window.setTimeout(startSpeak, 60);
+      } else {
+        startSpeak();
       }
     },
-    [isTtsSupported, stopSpeaking]
+    [clearTimers, isTtsSupported, stopSpeaking]
   );
 
   useEffect(() => {
-    return () => {
-      if (isTtsSupported) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // ignore
-        }
+    if (!isTtsSupported) return;
+    const warmVoices = () => {
+      try {
+        window.speechSynthesis.getVoices();
+      } catch {
+        // ignore
       }
     };
-  }, [isTtsSupported]);
+    warmVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', warmVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', warmVoices);
+      clearTimers();
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    };
+  }, [clearTimers, isTtsSupported]);
 
   return {
     isTtsSupported,
     isSpeaking,
     speak,
     stopSpeaking,
+    unlockSpeech,
   };
 }

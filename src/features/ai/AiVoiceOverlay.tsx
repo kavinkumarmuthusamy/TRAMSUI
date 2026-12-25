@@ -246,6 +246,12 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
               {voiceError}
             </p>
           )}
+
+          {!voiceSupported && (
+            <p className="text-xs text-amber-200 bg-amber-500/15 border border-amber-400/35 rounded-xl px-3 py-2">
+              {t('Live browser speech recognition is unavailable here. Open over HTTPS in Google Chrome, Edge, or Safari with mic access enabled, or switch to Keyboard Chat.')}
+            </p>
+          )}
         </div>
 
         {/* Voice Confirmation Card inside Overlay */}

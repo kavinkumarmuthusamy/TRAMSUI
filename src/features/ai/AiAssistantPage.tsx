@@ -186,7 +186,7 @@ export const AiAssistantPage: React.FC = () => {
     [language]
   );
 
-  const { isTtsSupported, isSpeaking, speak, stopSpeaking } = useAiVoiceSpeech();
+  const { isTtsSupported, isSpeaking, speak, stopSpeaking, unlockSpeech } = useAiVoiceSpeech();
 
   // Keep fresh refs for async speech callbacks
   const activeProposalRef = useRef<AiActionProposalDto | null>(null);
@@ -253,7 +253,21 @@ export const AiAssistantPage: React.FC = () => {
       if (provList.status === 'fulfilled') {
         setProviders(provList.value);
         const firstEnabled = provList.value.find((p) => p.enabled);
-        if (firstEnabled) setSelectedProvider(firstEnabled.providerKey);
+        if (firstEnabled) {
+          setSelectedProvider(firstEnabled.providerKey);
+        } else if (provList.value.length > 0) {
+          setChatError(
+            provList.value[0].reason ||
+              'TRAMSAI Python engine is unreachable or no AI providers are enabled.'
+          );
+        }
+      } else {
+        setChatError(
+          extractErrorMessage(
+            provList.reason,
+            'TRAMS AI endpoints are unavailable on the connected TRAMSAPI backend.'
+          )
+        );
       }
       if (convoList.status === 'fulfilled') setConversations(convoList.value);
       if (vehRes.status === 'fulfilled') setVehicles(vehRes.value.items || []);
@@ -554,7 +568,14 @@ export const AiAssistantPage: React.FC = () => {
 
   voiceConfirmStartRef.current = startLiveVoice;
 
+  useEffect(() => {
+    if (!isLiveListening && !sending && !isSpeaking && voicePhase === 'listening') {
+      setVoicePhase(activeProposal ? 'confirming' : 'idle');
+    }
+  }, [activeProposal, isLiveListening, isSpeaking, sending, voicePhase]);
+
   const openSiriVoiceStudio = () => {
+    unlockSpeech();
     stopSpeaking();
     setVoiceOverlayOpen(true);
     setLiveTranscript('');
@@ -580,6 +601,7 @@ export const AiAssistantPage: React.FC = () => {
 
   const handleToggleInlineVoiceConfirm = () => {
     if (!activeProposal) return;
+    unlockSpeech();
     if (isLiveListening && voiceConfirmArmed) {
       setVoiceConfirmArmed(false);
       stopLiveVoice();
@@ -1458,7 +1480,10 @@ export const AiAssistantPage: React.FC = () => {
         isListening={isLiveListening}
         isSpeaking={isSpeaking}
         voiceSupported={liveVoiceSupported}
-        onToggleMic={toggleLiveVoice}
+        onToggleMic={() => {
+          unlockSpeech();
+          toggleLiveVoice();
+        }}
         onStopSpeaking={() => {
           stopSpeaking();
           setVoicePhase('idle');
@@ -1470,7 +1495,7 @@ export const AiAssistantPage: React.FC = () => {
         onCancelProposal={() => void handleCancelProposal({ fromVoice: true })}
         clarificationOptions={latestAssistantClarifications}
         onSelectClarification={(val) => void sendMessageText(val, { fromVoice: true })}
-        voiceError={liveVoiceError}
+        voiceError={liveVoiceError || chatError}
       />
 
       {/* Meter & Receipt Photo Modal */}
