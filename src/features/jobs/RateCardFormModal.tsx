@@ -137,13 +137,13 @@ export const RateCardFormModal: React.FC<RateCardFormModalProps> = ({
     setErrorMsg('');
     if (editing) {
       notifyEditOpen();
-      const targetMode: TargetMode = editing.implementAssetId
-        ? 'implementAsset'
-        : editing.implementMasterId
-          ? 'implementMaster'
-          : editing.vehicleId
-            ? 'vehicle'
-            : 'vehicleType';
+      const targetMode: TargetMode = editing.vehicleId
+        ? 'vehicle'
+        : editing.vehicleTypeId
+          ? 'vehicleType'
+          : editing.implementAssetId
+            ? 'implementAsset'
+            : 'implementMaster';
       setForm({
         targetMode,
         rateCardName: editing.rateCardName || '',
@@ -187,7 +187,10 @@ export const RateCardFormModal: React.FC<RateCardFormModalProps> = ({
       targetMode: mode,
       vehicleTypeId: mode === 'vehicleType' ? prev.vehicleTypeId : '',
       vehicleId: mode === 'vehicle' ? prev.vehicleId : '',
-      implementMasterId: mode === 'implementMaster' ? prev.implementMasterId : '',
+      implementMasterId:
+        mode === 'implementMaster' || mode === 'vehicle' || mode === 'vehicleType'
+          ? prev.implementMasterId
+          : '',
       implementAssetId: mode === 'implementAsset' ? prev.implementAssetId : '',
     }));
   };
@@ -264,7 +267,12 @@ export const RateCardFormModal: React.FC<RateCardFormModalProps> = ({
       vehicleTypeId: form.targetMode === 'vehicleType' && form.vehicleTypeId ? Number(form.vehicleTypeId) : null,
       vehicleId: form.targetMode === 'vehicle' && form.vehicleId ? Number(form.vehicleId) : null,
       implementMasterId:
-        form.targetMode === 'implementMaster' && form.implementMasterId ? Number(form.implementMasterId) : null,
+        (form.targetMode === 'implementMaster' ||
+          form.targetMode === 'vehicle' ||
+          form.targetMode === 'vehicleType') &&
+        form.implementMasterId
+          ? Number(form.implementMasterId)
+          : null,
       implementAssetId:
         form.targetMode === 'implementAsset' && form.implementAssetId ? Number(form.implementAssetId) : null,
       customerId: form.customerId ? Number(form.customerId) : null,
@@ -399,6 +407,24 @@ export const RateCardFormModal: React.FC<RateCardFormModalProps> = ({
                 label="Implement Master"
                 required
                 searchable
+                value={form.implementMasterId}
+                onChange={(e) => setForm((p) => ({ ...p, implementMasterId: e.target.value }))}
+                options={implementMasters
+                  .filter((m) => m.isActive || String(m.implementationMasterId) === form.implementMasterId)
+                  .map((m) => ({
+                    value: m.implementationMasterId,
+                    label: m.typeName ? `${m.implementationName} (${m.typeName})` : m.implementationName,
+                  }))}
+              />
+            </div>
+          )}
+          {(form.targetMode === 'vehicle' || form.targetMode === 'vehicleType') && (
+            <div className="min-w-0">
+              <Select
+                label="Implement Category (Optional)"
+                clearable
+                searchable
+                placeholder="Vehicle Only (All / None)"
                 value={form.implementMasterId}
                 onChange={(e) => setForm((p) => ({ ...p, implementMasterId: e.target.value }))}
                 options={implementMasters

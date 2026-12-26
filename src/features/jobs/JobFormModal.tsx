@@ -408,6 +408,9 @@ export const JobFormModal: React.FC<JobFormModalProps> = ({
           const aCust = customerIdNum && a.customerId === customerIdNum ? 1 : 0;
           const bCust = customerIdNum && b.customerId === customerIdNum ? 1 : 0;
           if (aCust !== bCust) return bCust - aCust;
+          const aVeh = a.vehicleId === vehicleIdNum ? 2 : a.vehicleTypeId === vehicleTypeId ? 1 : 0;
+          const bVeh = b.vehicleId === vehicleIdNum ? 2 : b.vehicleTypeId === vehicleTypeId ? 1 : 0;
+          if (aVeh !== bVeh) return bVeh - aVeh;
           return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
         });
 

@@ -29,7 +29,7 @@ import {
 } from '@/hooks';
 import { aiService } from '@/services/ai.service';
 import { maintenanceTypesService, vehiclesService } from '@/services/modules.service';
-import { useAuthStore, useToastStore } from '@/store';
+import { useAuthStore, useCacheStore, useToastStore } from '@/store';
 import type {
   AiActionProposalDto,
   AiClarificationOptionDto,
@@ -474,6 +474,9 @@ export const AiAssistantPage: React.FC = () => {
       try {
         const res = await aiService.confirmAction(proposal.proposalId, proposal.confirmationToken);
         const outcomeMsg = res.data?.message || res.message || 'Action confirmed and executed.';
+        const invalidateCache = useCacheStore.getState().invalidate;
+        invalidateCache('lookup:');
+        invalidateCache('reports:');
         setLastExecutionResult({ ok: true, text: outcomeMsg });
         setActiveProposal(null);
         setMessages((prev) => [
@@ -1235,19 +1238,19 @@ export const AiAssistantPage: React.FC = () => {
                   })
                 )}
 
-                {/* Pending Action Confirmation Card (with Voice Confirm!) */}
+                {/* Pending Action Confirmation Card (Orange Preview + Voice Confirm!) */}
                 {activeProposal && (
                   <div
                     className={`rounded-2xl border-2 p-4 shadow-card space-y-3 ${
                       activeProposal.isDestructive
                         ? 'border-danger/60 bg-danger/5'
-                        : 'border-accent-border bg-accent-soft/30'
+                        : 'border-orange/70 bg-orange/10'
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge color={activeProposal.isDestructive ? 'red' : 'blue'}>
+                          <Badge color={activeProposal.isDestructive ? 'red' : 'orange'}>
                             {activeProposal.isDestructive ? 'Confirm Deletion' : 'Confirmation Required'}
                           </Badge>
                           <span className="text-[11px] font-mono text-secondary">
@@ -1311,7 +1314,13 @@ export const AiAssistantPage: React.FC = () => {
                               <tr key={`${ch.field}-${idx}`}>
                                 <td className="py-1.5 px-3 font-medium text-heading">{ch.field}</td>
                                 <td className="py-1.5 px-3 text-secondary">{ch.before ?? '-'}</td>
-                                <td className="py-1.5 px-3 font-semibold text-accent-text">{ch.after ?? '-'}</td>
+                                <td
+                                  className={`py-1.5 px-3 font-semibold ${
+                                    activeProposal.isDestructive ? 'text-danger-text' : 'text-orange-text'
+                                  }`}
+                                >
+                                  {ch.after ?? '-'}
+                                </td>
                               </tr>
                             ))}
                           </tbody>
@@ -1331,6 +1340,7 @@ export const AiAssistantPage: React.FC = () => {
                       <Button
                         size="sm"
                         variant={activeProposal.isDestructive ? 'danger' : 'primary'}
+                        className={activeProposal.isDestructive ? '' : 'bg-orange hover:bg-orange/90 text-white'}
                         isLoading={confirmingProposal}
                         onClick={() => void handleConfirmProposal()}
                       >

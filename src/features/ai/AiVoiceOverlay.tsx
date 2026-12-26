@@ -321,12 +321,12 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             className={`w-full text-left rounded-2xl border p-4 sm:p-5 backdrop-blur-xl space-y-3 shadow-xl ${
               pendingProposal.isDestructive
                 ? 'bg-rose-950/90 border-rose-400/60'
-                : 'bg-slate-900/95 border-cyan-400/50'
+                : 'bg-amber-950/65 border-orange/80'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Badge color={pendingProposal.isDestructive ? 'red' : 'blue'}>
+                <Badge color={pendingProposal.isDestructive ? 'red' : 'orange'}>
                   {pendingProposal.isDestructive ? 'Voice Destructive Confirm' : 'Voice Confirmation'}
                 </Badge>
                 <span className="text-xs text-slate-200 font-mono">
@@ -358,7 +358,13 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                       <tr key={idx}>
                         <td className="py-1.5 px-3 font-medium text-slate-100">{c.field}</td>
                         <td className="py-1.5 px-3 text-slate-300">{c.before ?? '-'}</td>
-                        <td className="py-1.5 px-3 font-semibold text-cyan-300">{c.after ?? '-'}</td>
+                        <td
+                          className={`py-1.5 px-3 font-semibold ${
+                            pendingProposal.isDestructive ? 'text-rose-300' : 'text-amber-300'
+                          }`}
+                        >
+                          {c.after ?? '-'}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -380,6 +386,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 <Button
                   size="sm"
                   variant={pendingProposal.isDestructive ? 'danger' : 'primary'}
+                  className={pendingProposal.isDestructive ? '' : 'bg-orange hover:bg-orange/90 text-white'}
                   isLoading={confirmingProposal}
                   onClick={onConfirmProposal}
                 >
