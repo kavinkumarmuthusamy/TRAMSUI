@@ -15,7 +15,6 @@ import { useTranslation } from '@/hooks/useTranslation';
 import type {
   AiActionProposalDto,
   AiClarificationOptionDto,
-  AiProviderInfoDto,
 } from '@/types';
 import {
   VOICE_PRESET_OPTIONS,
@@ -37,7 +36,6 @@ interface AiVoiceOverlayProps {
   language: string;
   languageOptions: ReadonlyArray<{ value: string; label: string; voiceLang: string }>;
   onChangeLanguage: (lang: string) => void;
-  activeProvider?: AiProviderInfoDto;
   liveTranscript: string;
   lastUserPrompt: string;
   lastAssistantReply: string;
@@ -73,7 +71,6 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
   language,
   languageOptions,
   onChangeLanguage,
-  activeProvider,
   liveTranscript,
   lastUserPrompt,
   lastAssistantReply,
@@ -146,11 +143,9 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
           <div>
             <p className="text-sm font-bold tracking-tight flex items-center gap-2 text-white">
               <span>TRAMS AI Live</span>
-              {activeProvider && (
-                <span className="px-2 py-0.5 rounded-full bg-slate-900 border border-white/25 text-[10px] font-mono font-medium text-cyan-300">
-                  {activeProvider.displayName}
-                </span>
-              )}
+              <span className="px-2 py-0.5 rounded-full bg-slate-900 border border-white/25 text-[10px] font-medium text-cyan-300">
+                {t('Hands-Free Voice')}
+              </span>
             </p>
             <p className="text-[11px] text-slate-200">
               {t('Apple Siri & Gemini-style hands-free voice workspace')}

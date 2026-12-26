@@ -1,20 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
-  BookOpen,
   BookmarkCheck,
   Camera,
   CheckCircle2,
-  Cpu,
-  FileText,
   Globe,
-  Lock,
   MessageSquarePlus,
   Mic,
   MicOff,
   PanelLeftClose,
   PanelLeftOpen,
-  RefreshCw,
   Send,
   ShieldAlert,
   Sparkles,
@@ -48,6 +43,7 @@ import type {
   VehicleDto,
 } from '@/types';
 import { extractErrorMessage } from '@/utils';
+import { AiMessageContent } from './AiMessageContent';
 import { AiMeterPhotoModal } from './AiMeterPhotoModal';
 import { AiUsageAndGovernanceTab } from './AiUsageAndGovernanceTab';
 import { AiVoiceOverlay, type VoiceOverlayPhase } from './AiVoiceOverlay';
@@ -117,11 +113,8 @@ export const AiAssistantPage: React.FC = () => {
 
   // Providers & studio options
   const [providers, setProviders] = useState<AiProviderInfoDto[]>([]);
-  const [selectedProvider, setSelectedProvider] = useState<string>('auto');
   const [language, setLanguage] = useState<string>('tanglish');
-  const [useRag, setUseRag] = useState<boolean>(true);
   const [autoSpeak, setAutoSpeak] = useState<boolean>(true);
-  const [allowFailover, setAllowFailover] = useState<boolean>(true);
 
   // Conversations & chat state
   const [conversations, setConversations] = useState<AiConversationDto[]>([]);
@@ -272,16 +265,11 @@ export const AiAssistantPage: React.FC = () => {
         setProviders(provList.value);
         const firstEnabled = provList.value.find((p) => p.enabled);
         if (firstEnabled) {
-          setSelectedProvider((prev) =>
-            prev && (prev === 'auto' || provList.value.some((p) => p.providerKey === prev && p.enabled))
-              ? prev
-              : 'auto'
-          );
           setChatError(null);
         } else if (provList.value.length > 0) {
           setChatError(
             provList.value[0].reason ||
-              'TRAMSAI Python engine is unreachable or no AI providers are enabled.'
+              'TRAMS AI service is temporarily initializing. Please tap Wake & Retry.'
           );
         }
       } else {
@@ -334,24 +322,14 @@ export const AiAssistantPage: React.FC = () => {
       if (!trimmed || sending) return;
 
       const fromVoice = Boolean(opts?.fromVoice);
-      const currentProviderInfo = providers.find((p) => p.providerKey === selectedProvider);
       const anyEnabledProvider = providers.some((p) => p.enabled);
-      const isReachabilityError = /unreachable|not reachable|retry|wake|timed out|401|auth/i.test(
-        currentProviderInfo?.reason || ''
+      const isReachabilityError = providers.some((p) =>
+        /unreachable|not reachable|retry|wake|timed out|401|auth/i.test(p.reason || '')
       );
 
       // Do not permanently lock chat/voice if initial provider fetch only timed out or hit cold start;
-      // also allow failover to another enabled provider when allowFailover is active.
-      if (
-        providers.length > 0 &&
-        currentProviderInfo &&
-        !currentProviderInfo.enabled &&
-        !isReachabilityError &&
-        (!allowFailover || !anyEnabledProvider)
-      ) {
-        const msg =
-          currentProviderInfo.reason ||
-          `${currentProviderInfo.displayName} is disabled until its API key is configured.`;
+      if (providers.length > 0 && !anyEnabledProvider && !isReachabilityError) {
+        const msg = 'TRAMS AI is temporarily unavailable. Please try again shortly.';
         toast.error(msg);
         if (fromVoice) {
           setVoicePhase('speaking');
@@ -385,10 +363,10 @@ export const AiAssistantPage: React.FC = () => {
           conversationId: activeConversationId,
           message: trimmed,
           language,
-          preferredProvider: selectedProvider,
+          preferredProvider: 'auto',
           mediaAssetId: attachedMediaId,
-          useRag,
-          allowFailover,
+          useRag: true,
+          allowFailover: true,
         });
 
         const data = apiResp.data;
@@ -476,13 +454,10 @@ export const AiAssistantPage: React.FC = () => {
       inputText,
       language,
       providers,
-      selectedProvider,
       sending,
       speak,
       speakProposalAndArmVoice,
       toast,
-      useRag,
-      allowFailover,
       voiceLang,
     ]
   );
@@ -730,7 +705,7 @@ export const AiAssistantPage: React.FC = () => {
         file,
         expectedKind: meterKind,
         vehicleHint: meterVehicleHint.trim() || undefined,
-        preferredProvider: selectedProvider,
+        preferredProvider: 'auto',
         language,
         conversationId: activeConversationId,
       });
@@ -880,7 +855,6 @@ export const AiAssistantPage: React.FC = () => {
     speak(msg.content, voiceLang, () => setSpeakingMessageId(null));
   };
 
-  const activeProviderObj = providers.find((p) => p.providerKey === selectedProvider);
   const firstName = (user?.name || 'Operator').split(' ')[0];
 
   return (
@@ -915,47 +889,6 @@ export const AiAssistantPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Center Model Pills */}
-        {activeTab === 'chat' && providers.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-canvas border border-line">
-            <button
-              type="button"
-              title="Use verified Local Learned AI first (0 cloud tokens), then Local Ollama (if enabled), then Cloud fallback"
-              onClick={() => setSelectedProvider('auto')}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
-                selectedProvider === 'auto'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-secondary hover:text-heading hover:bg-surface/60'
-              }`}
-            >
-              <Cpu className="w-3 h-3" />
-              <span>{t('Local-First Auto')}</span>
-            </button>
-            {providers.map((prov) => {
-              const isSelected = selectedProvider === prov.providerKey;
-              return (
-                <button
-                  key={prov.providerKey}
-                  type="button"
-                  disabled={!prov.enabled}
-                  title={!prov.enabled ? prov.reason || 'Disabled until configured' : prov.modelName}
-                  onClick={() => prov.enabled && setSelectedProvider(prov.providerKey)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
-                    !prov.enabled
-                      ? 'opacity-45 cursor-not-allowed text-secondary'
-                      : isSelected
-                        ? 'bg-surface text-heading shadow-sm border border-line'
-                        : 'text-secondary hover:text-heading hover:bg-surface/60'
-                  }`}
-                >
-                  {!prov.enabled && <Lock className="w-3 h-3" />}
-                  <span>{prov.displayName.replace(/\s*\(.*?\)/, '')}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
         {/* Right Controls */}
         <div className="flex flex-wrap items-center gap-1.5">
           {activeTab === 'chat' && (
@@ -975,34 +908,6 @@ export const AiAssistantPage: React.FC = () => {
                   ))}
                 </select>
               </label>
-
-              <button
-                type="button"
-                onClick={() => setUseRag((p) => !p)}
-                title={t('Use approved TRAMS docs RAG')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
-                  useRag
-                    ? 'bg-accent-soft border-accent-border text-accent-text'
-                    : 'bg-canvas border-line text-secondary'
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">{t('Docs')}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setAllowFailover((p) => !p)}
-                title={t('If Gemini fails, fail over transparently to another enabled AI provider')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
-                  allowFailover
-                    ? 'bg-accent-soft border-accent-border text-accent-text'
-                    : 'bg-canvas border-line text-secondary'
-                }`}
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">{t('Fallback')}</span>
-              </button>
 
               {isTtsSupported && (
                 <>
@@ -1139,7 +1044,7 @@ export const AiAssistantPage: React.FC = () => {
                         <div className="min-w-0 flex-1">
                           <p className="text-xs font-semibold truncate">{c.title || 'TRAMS AI Chat'}</p>
                           <p className="text-[10px] text-secondary truncate mt-0.5">
-                            {c.providerKey} · {c.language}
+                            {new Date(c.updatedAt || c.createdAt).toLocaleDateString()} · {c.language.toUpperCase()}
                           </p>
                         </div>
                         <button
@@ -1235,24 +1140,9 @@ export const AiAssistantPage: React.FC = () => {
                                   <Sparkles className="w-2.5 h-2.5 text-white" />
                                 </span>
                                 <span>TRAMS AI</span>
-                                {(msg.providerKey === 'local-cache' || msg.providerKey === 'local-inbuilt' || msg.providerKey === 'local') && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                    <Cpu className="w-2.5 h-2.5" />
-                                    {msg.providerKey === 'local-cache'
-                                      ? 'Local Learned · 0 Token'
-                                      : msg.providerKey === 'local-inbuilt'
-                                        ? 'In-Built AI · 0 Token'
-                                        : 'Local Ollama · 0 Cloud Token'}
-                                  </span>
-                                )}
                                 {msg.savedToLocalAi && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/35 text-[9px] font-semibold text-sky-700 dark:text-sky-300">
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">
                                     Saved Local
-                                  </span>
-                                )}
-                                {msg.modelName && (
-                                  <span className="font-mono font-normal text-[10px] text-secondary">
-                                    · {msg.modelName}
                                   </span>
                                 )}
                               </span>
@@ -1278,13 +1168,6 @@ export const AiAssistantPage: React.FC = () => {
                             </div>
                           )}
 
-                          {msg.fallbackNotice && (
-                            <div className="mb-2 rounded-xl border border-warning/35 bg-warning/10 px-3 py-2 text-[11px] text-warning-text flex items-center gap-1.5">
-                              <RefreshCw className="w-3.5 h-3.5 shrink-0" />
-                              <span>{msg.fallbackNotice}</span>
-                            </div>
-                          )}
-
                           {msg.injectionWarning && (
                             <div className="mb-2 rounded-xl border border-danger/35 bg-danger/10 px-3 py-2 text-[11px] text-danger-text flex items-center gap-1.5">
                               <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
@@ -1292,7 +1175,7 @@ export const AiAssistantPage: React.FC = () => {
                             </div>
                           )}
 
-                          <div>{msg.content}</div>
+                          {isUser ? <div>{msg.content}</div> : <AiMessageContent content={msg.content} />}
 
                           {!isUser && msg.clarificationOptions && msg.clarificationOptions.length > 0 && (
                             <div className="mt-3 flex flex-wrap gap-2">
@@ -1310,38 +1193,10 @@ export const AiAssistantPage: React.FC = () => {
                               ))}
                             </div>
                           )}
-
-                          {!isUser && msg.citations && msg.citations.length > 0 && (
-                            <div className="mt-3 pt-2 border-t border-line/70 space-y-1">
-                              <p className="text-[10px] font-bold uppercase tracking-wider text-secondary flex items-center gap-1">
-                                <FileText className="w-3 h-3" />
-                                {t('Approved Docs Citations')}
-                              </p>
-                              <div className="flex flex-wrap gap-1.5">
-                                {msg.citations.map((cit, cIdx) => (
-                                  <span
-                                    key={cIdx}
-                                    title={cit.snippet}
-                                    className="px-2 py-0.5 rounded-lg bg-surface border border-line text-[10px] font-mono text-secondary"
-                                  >
-                                    {cit.sourceFile} · {cit.section}
-                                  </span>
-                                ))}
-                              </div>
-                            </div>
-                          )}
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 mt-1 px-1 text-[10px] text-secondary">
                           <span>{new Date(msg.createdAt).toLocaleTimeString()}</span>
-                          {msg.usage && (
-                            <span>
-                              ·{' '}
-                              {msg.providerKey === 'local-cache' || msg.providerKey === 'local-inbuilt'
-                                ? '0 external tokens (local)'
-                                : `${msg.usage.totalTokens} tokens`}
-                            </span>
-                          )}
                           {!isUser && msg.messageId > 0 && (
                             <span className="inline-flex items-center gap-1.5 ml-1">
                               <button
@@ -1506,10 +1361,7 @@ export const AiAssistantPage: React.FC = () => {
                     <span className="w-5 h-5 rounded-full trams-siri-orb inline-flex items-center justify-center">
                       <Sparkles className="w-3 h-3 text-white" />
                     </span>
-                    <span>
-                      {activeProviderObj ? `${activeProviderObj.displayName}: ` : ''}
-                      {t('Checking authorized TRAMS records...')}
-                    </span>
+                    <span>{t('Checking authorized TRAMS records...')}</span>
                   </div>
                 )}
 
@@ -1668,7 +1520,6 @@ export const AiAssistantPage: React.FC = () => {
             stopLiveVoice();
           }
         }}
-        activeProvider={activeProviderObj}
         liveTranscript={liveTranscript}
         lastUserPrompt={lastVoicePrompt}
         lastAssistantReply={lastVoiceReply}
