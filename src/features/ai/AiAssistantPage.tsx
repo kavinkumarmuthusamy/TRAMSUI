@@ -3,13 +3,13 @@ import {
   BarChart3,
   BookmarkCheck,
   Camera,
-  CheckCircle2,
   Globe,
   MessageSquarePlus,
   Mic,
   MicOff,
   PanelLeftClose,
   PanelLeftOpen,
+  Pencil,
   Send,
   ShieldAlert,
   Sparkles,
@@ -20,7 +20,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { Badge, Button } from '@/components/ui';
+import { Button } from '@/components/ui';
 import {
   useAuth,
   usePermissions,
@@ -44,7 +44,8 @@ import type {
 } from '@/types';
 import { extractErrorMessage } from '@/utils';
 import { AiMessageContent } from './AiMessageContent';
-import { AiMeterPhotoModal } from './AiMeterPhotoModal';
+import { AiMeterPhotoModal, type MeterPhotoTargetAction } from './AiMeterPhotoModal';
+import { AiProposalCard } from './AiProposalCard';
 import { AiUsageAndGovernanceTab } from './AiUsageAndGovernanceTab';
 import { AiVoiceOverlay, type VoiceOverlayPhase } from './AiVoiceOverlay';
 import {
@@ -73,25 +74,37 @@ const LANGUAGE_OPTIONS = [
 
 const STARTER_CARDS = [
   {
-    title: 'Diesel Expense Entry (Tanglish)',
-    prompt: 'TN56 ku diesel 2500 UPI podu',
-    badge: 'Entry + Confirm',
+    title: 'Quick Expense (Everyday)',
+    prompt: 'Diesel 2500 TN56 UPI',
+    badge: 'Entry + Edit',
   },
   {
-    title: 'New Rental Job Order',
-    prompt: 'Create job for Murugan with TN56 4 hours rate 1200',
+    title: 'Rental Job Order',
+    prompt: 'Murugan TN56 4 hours rate 1200',
     badge: 'Job Entry',
   },
   {
-    title: 'Tanglish Expense Query',
-    prompt: 'Nethu vehicle expense evlo?',
-    badge: 'Tanglish',
+    title: 'Client Payment / Balance',
+    prompt: 'Murugan 5000 paid UPI',
+    badge: 'Payment',
   },
   {
-    title: 'Tamil Operations Check',
-    prompt: 'இன்று உள்ள job summary சொல்லு',
-    badge: 'தமிழ்',
+    title: 'Joined All-Table Report',
+    prompt: 'Full joined report TN56 this month',
+    badge: 'Smart Report',
   },
+] as const;
+
+const QUICK_PROMPT_TEMPLATES = [
+  { label: 'Diesel Expense', prompt: 'Diesel 2500 TN56 UPI' },
+  { label: 'New Job', prompt: 'Murugan TN56 4 hours rate 1200' },
+  { label: 'Client Payment', prompt: 'Murugan 5000 paid UPI' },
+  { label: 'Service Log', prompt: 'TN56 oil change 14900 next 15500' },
+  { label: 'Meter Reading', prompt: 'TN56 14850 km' },
+  { label: 'Add Client', prompt: 'Client Ramesh 9876543210' },
+  { label: 'Salary Advance', prompt: 'Ravi advance 1000' },
+  { label: 'Client Balance?', prompt: 'Murugan balance evlo?' },
+  { label: 'Joined Report', prompt: 'Full joined report TN56 this month' },
 ] as const;
 
 export const AiAssistantPage: React.FC = () => {
@@ -128,10 +141,14 @@ export const AiAssistantPage: React.FC = () => {
   // Pending write confirmation proposal
   const [activeProposal, setActiveProposal] = useState<AiActionProposalDto | null>(null);
   const [confirmingProposal, setConfirmingProposal] = useState<boolean>(false);
+  const [revisingProposal, setRevisingProposal] = useState<boolean>(false);
+  const [editingPromptMode, setEditingPromptMode] = useState<boolean>(false);
+  const [showQuickPrompts, setShowQuickPrompts] = useState<boolean>(true);
   const [lastExecutionResult, setLastExecutionResult] = useState<{
     ok: boolean;
     text: string;
   } | null>(null);
+  const composerInputRef = useRef<HTMLInputElement | null>(null);
 
   // Siri / Gemini Live Voice studio state
   const [voiceOverlayOpen, setVoiceOverlayOpen] = useState<boolean>(false);
@@ -162,15 +179,24 @@ export const AiAssistantPage: React.FC = () => {
   const [meterFileName, setMeterFileName] = useState<string>('');
   const [attachedMediaId, setAttachedMediaId] = useState<number | null>(null);
 
-  // Human-editable meter review fields (never auto-saved!)
+  // Human-editable meter / bill / license review fields (never auto-saved!)
   const [reviewVehicleId, setReviewVehicleId] = useState<string>('');
   const [reviewReading, setReviewReading] = useState<string>('');
-  const [reviewTargetAction, setReviewTargetAction] = useState<
-    'update_vehicle_meter_reading' | 'create_maintenance_reading'
-  >('update_vehicle_meter_reading');
+  const [reviewTargetAction, setReviewTargetAction] =
+    useState<MeterPhotoTargetAction>('update_vehicle_meter_reading');
   const [reviewMaintenanceTypeId, setReviewMaintenanceTypeId] = useState<string>('');
   const [reviewServiceDate, setReviewServiceDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [reviewNextReading, setReviewNextReading] = useState<string>('');
+  const [reviewTitle, setReviewTitle] = useState<string>('');
+  const [reviewCategoryName, setReviewCategoryName] = useState<string>('General');
+  const [reviewAmount, setReviewAmount] = useState<string>('');
+  const [reviewPaymentMode, setReviewPaymentMode] = useState<string>('Cash');
+  const [reviewVendorName, setReviewVendorName] = useState<string>('');
+  const [reviewBillNumber, setReviewBillNumber] = useState<string>('');
+  const [reviewDriverName, setReviewDriverName] = useState<string>('');
+  const [reviewPhoneNo, setReviewPhoneNo] = useState<string>('');
+  const [reviewLicenseNo, setReviewLicenseNo] = useState<string>('');
+  const [reviewLicenseExpiry, setReviewLicenseExpiry] = useState<string>('');
   const [reviewNotes, setReviewNotes] = useState<string>('');
   const [preparingMeterSave, setPreparingMeterSave] = useState<boolean>(false);
 
@@ -357,6 +383,7 @@ export const AiAssistantPage: React.FC = () => {
       };
       setMessages((prev) => [...prev, optimisticUserMsg]);
       if (!textOverride) setInputText('');
+      setEditingPromptMode(false);
 
       try {
         const apiResp = await aiService.chat({
@@ -536,6 +563,35 @@ export const AiAssistantPage: React.FC = () => {
     },
     [autoSpeak, confirmingProposal, speak, stopSpeaking, toast, voiceLang]
   );
+
+  const handleReviseProposal = useCallback(
+    async (updatedArguments: Record<string, string | null>): Promise<boolean> => {
+      const proposal = activeProposalRef.current;
+      if (!proposal || revisingProposal || confirmingProposal) return false;
+      setRevisingProposal(true);
+      try {
+        const res = await aiService.reviseAction(proposal.proposalId, updatedArguments);
+        if (!res.success || !res.data) {
+          throw new Error(res.message || 'Unable to update preview.');
+        }
+        setActiveProposal(res.data);
+        toast.success(res.message || 'Confirmation preview updated.');
+        return true;
+      } catch (err) {
+        toast.error(extractErrorMessage(err, 'Unable to update proposal fields.'));
+        return false;
+      } finally {
+        setRevisingProposal(false);
+      }
+    },
+    [confirmingProposal, revisingProposal, toast]
+  );
+
+  const handleEditPromptText = useCallback((promptText: string) => {
+    setInputText(promptText);
+    setEditingPromptMode(true);
+    setTimeout(() => composerInputRef.current?.focus(), 40);
+  }, []);
 
   const handleLiveVoiceResult = useCallback(
     (finalSpoken: string) => {
@@ -719,9 +775,33 @@ export const AiAssistantPage: React.FC = () => {
       setReviewReading(
         result.readingValue !== null && result.readingValue !== undefined ? String(result.readingValue) : ''
       );
+      setReviewNextReading(
+        result.nextServiceReading !== null && result.nextServiceReading !== undefined
+          ? String(result.nextServiceReading)
+          : ''
+      );
+      setReviewTitle(result.documentTitle || (result.vendorName ? `${result.categoryHint || 'Expense'} - ${result.vendorName}` : 'Bill Expense'));
+      setReviewCategoryName(result.categoryHint || 'General');
+      setReviewAmount(result.billAmount !== null && result.billAmount !== undefined ? String(result.billAmount) : '');
+      setReviewPaymentMode(result.paymentMode || 'Cash');
+      setReviewVendorName(result.vendorName || '');
+      setReviewBillNumber(result.billNumber || '');
+      if (result.billDate) setReviewServiceDate(result.billDate);
+      setReviewDriverName(result.driverName || '');
+      setReviewLicenseNo(result.licenseNo || '');
+      setReviewLicenseExpiry(result.licenseExpiryDate || '');
+
+      if (result.meterType === 'expense_bill' || (result.billAmount && result.billAmount > 0 && !result.readingValue)) {
+        setReviewTargetAction('create_expense');
+      } else if (result.meterType === 'driver_license' || result.licenseNo) {
+        setReviewTargetAction('create_user');
+      } else {
+        setReviewTargetAction('update_vehicle_meter_reading');
+      }
+
       setReviewNotes(
         result.billAmount
-          ? `Extracted receipt: ${result.vendorName || 'Vendor'} amount ${result.billAmount}`
+          ? `Extracted receipt: ${result.vendorName || 'Vendor'}${result.billNumber ? ` (#${result.billNumber})` : ''} amount ₹${result.billAmount}${result.fuelLiters ? ` · ${result.fuelLiters}L` : ''}`
           : ''
       );
       toast.info('Photo extracted for review. Verify fields before saving.');
@@ -733,6 +813,72 @@ export const AiAssistantPage: React.FC = () => {
   };
 
   const handlePrepareMeterSave = async () => {
+    if (reviewTargetAction === 'create_expense') {
+      const parsedAmt = Number(reviewAmount);
+      if (!reviewTitle.trim() || !Number.isFinite(parsedAmt) || parsedAmt < 0.01) {
+        toast.warning('Please verify the expense title and amount (>= 0.01).');
+        return;
+      }
+      setPreparingMeterSave(true);
+      try {
+        const proposal = (await aiService.prepareMeterSave({
+          conversationId: activeConversationId,
+          mediaAssetId: meterAnalysis?.mediaAssetId ?? attachedMediaId,
+          targetAction: 'create_expense',
+          vehicleId: reviewVehicleId ? Number(reviewVehicleId) : undefined,
+          title: reviewTitle.trim(),
+          categoryName: reviewCategoryName.trim() || undefined,
+          amount: parsedAmt,
+          expenseDate: reviewServiceDate || undefined,
+          paymentMode: reviewPaymentMode || 'Cash',
+          vendorName: reviewVendorName.trim() || undefined,
+          billNumber: reviewBillNumber.trim() || undefined,
+          notes: reviewNotes.trim() || undefined,
+        })) as AiActionProposalDto;
+        setActiveProposal(proposal);
+        setActiveConversationId(proposal.conversationId);
+        setLastExecutionResult(null);
+        setMeterModalOpen(false);
+        toast.success('Expense confirmation card ready. Review, edit if needed, and confirm.');
+        return;
+      } catch (err) {
+        toast.error(extractErrorMessage(err, 'Unable to prepare expense preview.'));
+      } finally {
+        setPreparingMeterSave(false);
+      }
+      return;
+    }
+
+    if (reviewTargetAction === 'create_user') {
+      if (!reviewDriverName.trim() || !reviewPhoneNo.trim()) {
+        toast.warning('Please enter the driver name and 10-digit mobile number.');
+        return;
+      }
+      setPreparingMeterSave(true);
+      try {
+        const proposal = (await aiService.prepareMeterSave({
+          conversationId: activeConversationId,
+          mediaAssetId: meterAnalysis?.mediaAssetId ?? attachedMediaId,
+          targetAction: 'create_user',
+          driverName: reviewDriverName.trim(),
+          phoneNo: reviewPhoneNo.trim(),
+          licenseNo: reviewLicenseNo.trim() || undefined,
+          licenseExpiryDate: reviewLicenseExpiry || undefined,
+        })) as AiActionProposalDto;
+        setActiveProposal(proposal);
+        setActiveConversationId(proposal.conversationId);
+        setLastExecutionResult(null);
+        setMeterModalOpen(false);
+        toast.success('Driver onboarding preview ready. Confirm to save.');
+        return;
+      } catch (err) {
+        toast.error(extractErrorMessage(err, 'Unable to prepare driver save preview.'));
+      } finally {
+        setPreparingMeterSave(false);
+      }
+      return;
+    }
+
     if (!reviewVehicleId || !reviewReading) {
       toast.warning('Please select a vehicle and enter the verified meter reading.');
       return;
@@ -760,7 +906,7 @@ export const AiAssistantPage: React.FC = () => {
 
     setPreparingMeterSave(true);
     try {
-      const proposal = await aiService.prepareMeterSave({
+      const proposal = (await aiService.prepareMeterSave({
         conversationId: activeConversationId,
         mediaAssetId: meterAnalysis?.mediaAssetId ?? attachedMediaId,
         targetAction: reviewTargetAction,
@@ -770,7 +916,7 @@ export const AiAssistantPage: React.FC = () => {
         serviceDate: reviewServiceDate || undefined,
         nextServiceReading: parsedNextReading,
         notes: reviewNotes.trim() || undefined,
-      });
+      })) as AiActionProposalDto;
       setActiveProposal(proposal);
       setActiveConversationId(proposal.conversationId);
       setLastExecutionResult(null);
@@ -1115,22 +1261,36 @@ export const AiAssistantPage: React.FC = () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
                       {STARTER_CARDS.map((card) => (
-                        <button
+                        <div
                           key={card.prompt}
-                          type="button"
-                          onClick={() => void sendMessageText(card.prompt)}
-                          className="group text-left rounded-2xl border border-line bg-canvas/70 hover:bg-accent-soft/50 hover:border-accent-border p-3.5 transition-all"
+                          className="group text-left rounded-2xl border border-line bg-canvas/70 hover:bg-accent-soft/50 hover:border-accent-border p-3.5 transition-all flex flex-col justify-between gap-2"
                         >
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <span className="text-[11px] font-semibold text-accent-text">{t(card.title)}</span>
-                            <span className="px-2 py-0.5 rounded-full bg-surface border border-line text-[10px] font-medium text-secondary">
-                              {card.badge}
-                            </span>
+                          <button
+                            type="button"
+                            onClick={() => void sendMessageText(card.prompt)}
+                            className="text-left w-full"
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span className="text-[11px] font-semibold text-accent-text">{t(card.title)}</span>
+                              <span className="px-2 py-0.5 rounded-full bg-surface border border-line text-[10px] font-medium text-secondary">
+                                {card.badge}
+                              </span>
+                            </div>
+                            <p className="text-xs font-medium text-heading group-hover:text-accent-text">
+                              “{card.prompt}”
+                            </p>
+                          </button>
+                          <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-line/60">
+                            <button
+                              type="button"
+                              onClick={() => handleEditPromptText(card.prompt)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface border border-line hover:border-accent text-[10px] font-semibold text-heading"
+                            >
+                              <Pencil className="w-2.5 h-2.5 text-accent-text" />
+                              <span>{t('Edit & Send')}</span>
+                            </button>
                           </div>
-                          <p className="text-xs font-medium text-heading group-hover:text-accent-text">
-                            “{card.prompt}”
-                          </p>
-                        </button>
+                        </div>
                       ))}
                     </div>
                   </div>
@@ -1211,6 +1371,17 @@ export const AiAssistantPage: React.FC = () => {
 
                         <div className="flex flex-wrap items-center gap-2 mt-1 px-1 text-[10px] text-secondary">
                           <span>{new Date(msg.createdAt).toLocaleTimeString()}</span>
+                          {isUser && (
+                            <button
+                              type="button"
+                              onClick={() => handleEditPromptText(msg.content)}
+                              title={t('Edit and re-send this prompt')}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-line bg-surface hover:bg-subtle hover:border-accent text-[10px] font-medium text-heading transition-colors"
+                            >
+                              <Pencil className="w-2.5 h-2.5 text-accent-text" />
+                              <span>{t('Edit')}</span>
+                            </button>
+                          )}
                           {!isUser && msg.messageId > 0 && (
                             <span className="inline-flex items-center gap-1.5 ml-1">
                               <button
@@ -1249,117 +1420,21 @@ export const AiAssistantPage: React.FC = () => {
                   })
                 )}
 
-                {/* Pending Action Confirmation Card (Orange Preview + Voice Confirm!) */}
+                {/* Pending Action Confirmation Card (Orange Preview + Inline Edit + Voice Confirm!) */}
                 {activeProposal && (
-                  <div
-                    className={`rounded-2xl border-2 p-4 shadow-card space-y-3 ${
-                      activeProposal.isDestructive
-                        ? 'border-danger/60 bg-danger/5'
-                        : 'border-orange/70 bg-orange/10'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge color={activeProposal.isDestructive ? 'red' : 'orange'}>
-                            {activeProposal.isDestructive ? 'Confirm Deletion' : 'Confirmation Required'}
-                          </Badge>
-                          <span className="text-[11px] font-mono text-secondary">
-                            {activeProposal.companyName} · {activeProposal.menuKey}:{activeProposal.requiredAction}
-                          </span>
-                        </div>
-                        <h3 className="text-sm font-bold text-heading mt-1.5">{activeProposal.summary}</h3>
-                        <p className="text-xs text-secondary mt-0.5">
-                          {t('Record')}: <span className="font-semibold text-ink">{activeProposal.recordLabel}</span> ·{' '}
-                          {t('Expires')}: {new Date(activeProposal.expiresAt).toLocaleTimeString()}
-                        </p>
-                      </div>
-
-                      {liveVoiceSupported && (
-                        <button
-                          type="button"
-                          onClick={handleToggleInlineVoiceConfirm}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                            isLiveListening && voiceConfirmArmed
-                              ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 animate-pulse'
-                              : 'bg-surface border-line hover:border-accent text-heading'
-                          }`}
-                        >
-                          {isLiveListening && voiceConfirmArmed ? (
-                            <>
-                              <Mic className="w-3.5 h-3.5" />
-                              <span>
-                                {activeProposal.isDestructive
-                                  ? t('Listening: say "Confirm delete" or "Cancel"')
-                                  : t('Listening: say "Confirm" / "Yes" / "Cancel"')}
-                              </span>
-                            </>
-                          ) : (
-                            <>
-                              <Mic className="w-3.5 h-3.5 text-accent-text" />
-                              <span>{t('Voice Confirm')}</span>
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-
-                    {liveTranscript && voiceConfirmArmed && (
-                      <div className="rounded-xl bg-surface/90 border border-accent-border px-3 py-1.5 text-xs text-heading">
-                        <span className="text-secondary mr-1.5">{t('Heard')}:</span>“{liveTranscript}”
-                      </div>
-                    )}
-
-                    {activeProposal.changes.length > 0 && (
-                      <div className="rounded-xl border border-line bg-surface overflow-hidden">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-table-subtle border-b border-line text-secondary">
-                              <th className="py-1.5 px-3">{t('Field')}</th>
-                              <th className="py-1.5 px-3">{t('Before')}</th>
-                              <th className="py-1.5 px-3">{t('After')}</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-line">
-                            {activeProposal.changes.map((ch, idx) => (
-                              <tr key={`${ch.field}-${idx}`}>
-                                <td className="py-1.5 px-3 font-medium text-heading">{ch.field}</td>
-                                <td className="py-1.5 px-3 text-secondary">{ch.before ?? '-'}</td>
-                                <td
-                                  className={`py-1.5 px-3 font-semibold ${
-                                    activeProposal.isDestructive ? 'text-danger-text' : 'text-orange-text'
-                                  }`}
-                                >
-                                  {ch.after ?? '-'}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={confirmingProposal}
-                        onClick={() => void handleCancelProposal()}
-                      >
-                        {t('Cancel')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant={activeProposal.isDestructive ? 'danger' : 'primary'}
-                        className={activeProposal.isDestructive ? '' : 'bg-orange hover:bg-orange/90 text-white'}
-                        isLoading={confirmingProposal}
-                        onClick={() => void handleConfirmProposal()}
-                      >
-                        <CheckCircle2 className="w-4 h-4" />
-                        {activeProposal.isDestructive ? t('Confirm Delete') : t('Confirm & Save Change')}
-                      </Button>
-                    </div>
-                  </div>
+                  <AiProposalCard
+                    proposal={activeProposal}
+                    confirmingProposal={confirmingProposal}
+                    revisingProposal={revisingProposal}
+                    liveVoiceSupported={liveVoiceSupported}
+                    isLiveListening={isLiveListening}
+                    voiceConfirmArmed={voiceConfirmArmed}
+                    liveTranscript={liveTranscript}
+                    onToggleInlineVoiceConfirm={handleToggleInlineVoiceConfirm}
+                    onReviseProposal={handleReviseProposal}
+                    onConfirmProposal={() => void handleConfirmProposal()}
+                    onCancelProposal={() => void handleCancelProposal()}
+                  />
                 )}
 
                 {lastExecutionResult && (
@@ -1466,6 +1541,41 @@ export const AiAssistantPage: React.FC = () => {
                   </div>
                 )}
 
+                {editingPromptMode && (
+                  <div className="flex items-center justify-between rounded-xl bg-accent-soft/60 border border-accent-border px-3 py-1 text-[11px] text-accent-text">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <Pencil className="w-3 h-3" />
+                      {t('Editing prompt — change numbers/words and press Send')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingPromptMode(false);
+                        setInputText('');
+                      }}
+                      className="hover:text-heading"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {showQuickPrompts && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                    <span className="text-[10px] font-semibold text-secondary shrink-0">{t('Quick Fill')}:</span>
+                    {QUICK_PROMPT_TEMPLATES.map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onClick={() => handleEditPromptText(item.prompt)}
+                        className="shrink-0 px-2.5 py-1 rounded-full border border-line bg-canvas hover:border-accent hover:bg-accent-soft/40 text-[11px] font-medium text-heading transition-colors"
+                      >
+                        {t(item.label)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 <div className="flex items-center gap-1.5 sm:gap-2 rounded-full border border-input-border bg-input-bg px-2.5 py-1.5 shadow-card focus-within:ring-2 focus-within:ring-accent/40 focus-within:border-accent transition-all">
                   <button
                     type="button"
@@ -1493,17 +1603,29 @@ export const AiAssistantPage: React.FC = () => {
                   )}
 
                   <input
+                    ref={composerInputRef}
                     type="text"
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
                     disabled={sending}
                     placeholder={
                       language === 'tanglish'
-                        ? 'Ask TRAMS AI (e.g. Nethu vehicle expense evlo?)...'
-                        : t('Ask anything or tap the glowing orb to speak...')
+                        ? 'Type simple (e.g. Diesel 2500 TN56 UPI / Murugan balance evlo?)...'
+                        : t('Type or speak normally (e.g. Diesel 2500 TN56)...')
                     }
                     className="flex-1 min-w-0 bg-transparent px-2 py-1.5 text-sm text-heading placeholder:text-secondary focus:outline-none"
                   />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowQuickPrompts((s) => !s)}
+                    title={t('Toggle quick prompt templates')}
+                    className={`w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 transition-colors ${
+                      showQuickPrompts ? 'text-accent-text bg-accent-soft/60' : 'text-secondary hover:bg-subtle'
+                    }`}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
 
                   <button
                     type="button"
@@ -1578,6 +1700,11 @@ export const AiAssistantPage: React.FC = () => {
         confirmingProposal={confirmingProposal}
         onConfirmProposal={() => void handleConfirmProposal({ fromVoice: true })}
         onCancelProposal={() => void handleCancelProposal({ fromVoice: true })}
+        onEditTranscript={(txt) => {
+          closeSiriVoiceStudio();
+          handleEditPromptText(txt);
+        }}
+        onEditProposalInChat={() => closeSiriVoiceStudio()}
         clarificationOptions={latestAssistantClarifications}
         onSelectClarification={(val) => void sendMessageText(val, { fromVoice: true })}
         voiceError={liveVoiceError || chatError}
@@ -1609,6 +1736,26 @@ export const AiAssistantPage: React.FC = () => {
         onChangeServiceDate={setReviewServiceDate}
         reviewNextReading={reviewNextReading}
         onChangeNextReading={setReviewNextReading}
+        reviewTitle={reviewTitle}
+        onChangeTitle={setReviewTitle}
+        reviewCategoryName={reviewCategoryName}
+        onChangeCategoryName={setReviewCategoryName}
+        reviewAmount={reviewAmount}
+        onChangeAmount={setReviewAmount}
+        reviewPaymentMode={reviewPaymentMode}
+        onChangePaymentMode={setReviewPaymentMode}
+        reviewVendorName={reviewVendorName}
+        onChangeVendorName={setReviewVendorName}
+        reviewBillNumber={reviewBillNumber}
+        onChangeBillNumber={setReviewBillNumber}
+        reviewDriverName={reviewDriverName}
+        onChangeDriverName={setReviewDriverName}
+        reviewPhoneNo={reviewPhoneNo}
+        onChangePhoneNo={setReviewPhoneNo}
+        reviewLicenseNo={reviewLicenseNo}
+        onChangeLicenseNo={setReviewLicenseNo}
+        reviewLicenseExpiry={reviewLicenseExpiry}
+        onChangeLicenseExpiry={setReviewLicenseExpiry}
         reviewNotes={reviewNotes}
         onChangeNotes={setReviewNotes}
         preparingMeterSave={preparingMeterSave}
@@ -1616,13 +1763,13 @@ export const AiAssistantPage: React.FC = () => {
         onAttachToChat={() => {
           if (!meterAnalysis) return;
           setAttachedMediaId(meterAnalysis.mediaAssetId);
-          setInputText((prev) =>
-            prev.trim()
-              ? prev
-              : `Please inspect uploaded photo (${meterAnalysis.meterType}: ${
-                  reviewReading || meterAnalysis.readingValue || ''
-                } ${meterAnalysis.unit || ''})`
-          );
+          const summaryTxt =
+            meterAnalysis.meterType === 'expense_bill' || meterAnalysis.billAmount
+              ? `Expense Bill: ${reviewTitle || meterAnalysis.documentTitle || 'Receipt'} ₹${reviewAmount || meterAnalysis.billAmount || ''}${meterAnalysis.vendorName ? ` (${meterAnalysis.vendorName})` : ''}`
+              : meterAnalysis.meterType === 'driver_license' || meterAnalysis.licenseNo
+                ? `Driver License: ${reviewDriverName || meterAnalysis.driverName || ''} ${reviewLicenseNo || meterAnalysis.licenseNo || ''}`
+                : `${meterAnalysis.meterType}: ${reviewReading || meterAnalysis.readingValue || ''} ${meterAnalysis.unit || ''}`;
+          setInputText((prev) => (prev.trim() ? prev : `Please inspect uploaded photo (${summaryTxt})`));
           setMeterModalOpen(false);
         }}
       />

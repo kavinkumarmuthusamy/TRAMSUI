@@ -1138,6 +1138,14 @@ export interface AiFieldDiffDto {
   after?: string | null;
 }
 
+export interface AiEditableFieldDto {
+  key: string;
+  label: string;
+  inputType: 'text' | 'number' | 'date' | 'select';
+  value?: string | null;
+  options?: string[] | null;
+}
+
 export interface AiActionProposalDto {
   proposalId: number;
   conversationId: number;
@@ -1156,6 +1164,7 @@ export interface AiActionProposalDto {
   expiresAt: string;
   executedAt?: string | null;
   changes: AiFieldDiffDto[];
+  editableFields?: AiEditableFieldDto[];
   errorMessage?: string | null;
 }
 
@@ -1233,6 +1242,7 @@ export interface AiMeterAnalyzeResponseDto {
   mediaAssetId: number;
   storageUrl: string;
   meterType: string;
+  documentTitle?: string | null;
   readingValue?: number | null;
   unit?: string | null;
   confidence: number;
@@ -1241,14 +1251,28 @@ export interface AiMeterAnalyzeResponseDto {
   matchedVehicleNumber?: string | null;
   currentVehicleKilometers?: number | null;
   billAmount?: number | null;
+  subtotalAmount?: number | null;
+  taxAmount?: number | null;
   vendorName?: string | null;
+  billNumber?: string | null;
   billDate?: string | null;
+  paymentMode?: string | null;
   categoryHint?: string | null;
+  fuelLiters?: number | null;
+  pricePerLiter?: number | null;
+  maintenanceTypeHint?: string | null;
+  nextServiceReading?: number | null;
+  driverName?: string | null;
+  licenseNo?: string | null;
+  licenseExpiryDate?: string | null;
+  lineItems?: string[];
   detectedText: string;
   warnings: string[];
   injectionDetected: boolean;
   requiresReview: boolean;
   fallbackNotice?: string | null;
+  providerKey?: string | null;
+  modelName?: string | null;
 }
 
 export interface AiFeedbackDto {

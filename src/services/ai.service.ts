@@ -59,6 +59,16 @@ export const aiService = {
     await api.post(`/ai/actions/${proposalId}/cancel`);
   },
 
+  async reviseAction(
+    proposalId: number,
+    updatedArguments: Record<string, string | null>
+  ): Promise<ApiResponse<AiActionProposalDto>> {
+    const res = await api.post<ApiResponse<AiActionProposalDto>>(`/ai/actions/${proposalId}/revise`, {
+      updatedArguments,
+    });
+    return res.data;
+  },
+
   async analyzeMeterPhoto(params: {
     file: File;
     expectedKind?: string;
@@ -84,12 +94,23 @@ export const aiService = {
   async prepareMeterSave(payload: {
     conversationId?: number | null;
     mediaAssetId?: number | null;
-    targetAction: 'update_vehicle_meter_reading' | 'create_maintenance_reading';
-    vehicleId: number;
-    readingValue: number;
+    targetAction: 'update_vehicle_meter_reading' | 'create_maintenance_reading' | 'create_expense' | 'create_user';
+    vehicleId?: number;
+    readingValue?: number;
     maintenanceTypeId?: number | null;
     serviceDate?: string;
     nextServiceReading?: number | null;
+    title?: string;
+    categoryName?: string;
+    amount?: number;
+    expenseDate?: string;
+    paymentMode?: string;
+    vendorName?: string;
+    billNumber?: string;
+    driverName?: string;
+    phoneNo?: string;
+    licenseNo?: string;
+    licenseExpiryDate?: string;
     notes?: string;
   }): Promise<AiActionProposalDto> {
     const res = await api.post<ApiResponse<AiActionProposalDto>>('/ai/meter-readings/prepare-save', payload);

@@ -4,6 +4,7 @@ import {
   Keyboard,
   Mic,
   MicOff,
+  Pencil,
   Sparkles,
   Volume2,
   VolumeX,
@@ -58,6 +59,8 @@ interface AiVoiceOverlayProps {
   confirmingProposal: boolean;
   onConfirmProposal: () => void;
   onCancelProposal: () => void;
+  onEditTranscript?: (text: string) => void;
+  onEditProposalInChat?: () => void;
   clarificationOptions: AiClarificationOptionDto[];
   onSelectClarification: (value: string) => void;
   voiceError?: string | null;
@@ -93,6 +96,8 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
   confirmingProposal,
   onConfirmProposal,
   onCancelProposal,
+  onEditTranscript,
+  onEditProposalInChat,
   clarificationOptions,
   onSelectClarification,
   voiceError,
@@ -297,8 +302,18 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
           <p className="text-sm font-semibold text-cyan-300 tracking-wide">{statusHeadline}</p>
 
           {(liveTranscript || lastUserPrompt) && (
-            <div className="rounded-2xl bg-slate-900/95 border border-white/25 px-4 py-3 text-base sm:text-lg font-medium text-white shadow-lg">
-              “{liveTranscript || lastUserPrompt}”
+            <div className="rounded-2xl bg-slate-900/95 border border-white/25 px-4 py-3 text-base sm:text-lg font-medium text-white shadow-lg flex items-center justify-between gap-3">
+              <span className="flex-1 text-left">“{liveTranscript || lastUserPrompt}”</span>
+              {!isListening && lastUserPrompt && onEditTranscript && (
+                <button
+                  type="button"
+                  onClick={() => onEditTranscript(lastUserPrompt)}
+                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-[11px] font-semibold text-cyan-200 transition-colors"
+                >
+                  <Pencil className="w-3 h-3" />
+                  <span>{t('Edit')}</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -379,6 +394,12 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                   : t('Say "Confirm" / "Yes" / "Seri" to save, or "Cancel" / "Venaam"')}
               </p>
               <div className="flex items-center gap-2">
+                {!pendingProposal.isDestructive && onEditProposalInChat && (
+                  <Button size="sm" variant="secondary" disabled={confirmingProposal} onClick={onEditProposalInChat}>
+                    <Pencil className="w-3.5 h-3.5" />
+                    {t('Edit')}
+                  </Button>
+                )}
                 <Button size="sm" variant="secondary" disabled={confirmingProposal} onClick={onCancelProposal}>
                   <XCircle className="w-3.5 h-3.5" />
                   {t('Cancel')}
