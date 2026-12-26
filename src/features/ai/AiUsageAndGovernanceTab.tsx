@@ -333,9 +333,11 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
                         <td className="py-2.5 pr-3 font-medium text-heading capitalize">
                           {row.providerKey === 'local-cache'
                             ? 'Local Learned AI (0 Token)'
-                            : row.providerKey === 'local'
-                              ? 'Local Ollama LLM'
-                              : row.providerKey}
+                            : row.providerKey === 'local-inbuilt'
+                              ? 'In-Built TRAMS AI (0 Token)'
+                              : row.providerKey === 'local'
+                                ? 'Local Ollama LLM'
+                                : row.providerKey}
                         </td>
                         <td className="py-2.5 px-3 font-mono text-[11px] text-ink">{row.modelName}</td>
                         <td className="py-2.5 px-3">

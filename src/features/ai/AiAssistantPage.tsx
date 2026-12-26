@@ -1235,10 +1235,14 @@ export const AiAssistantPage: React.FC = () => {
                                   <Sparkles className="w-2.5 h-2.5 text-white" />
                                 </span>
                                 <span>TRAMS AI</span>
-                                {(msg.providerKey === 'local-cache' || msg.providerKey === 'local') && (
+                                {(msg.providerKey === 'local-cache' || msg.providerKey === 'local-inbuilt' || msg.providerKey === 'local') && (
                                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">
                                     <Cpu className="w-2.5 h-2.5" />
-                                    {msg.providerKey === 'local-cache' ? 'Local Learned · 0 Token' : 'Local Ollama · 0 Cloud Token'}
+                                    {msg.providerKey === 'local-cache'
+                                      ? 'Local Learned · 0 Token'
+                                      : msg.providerKey === 'local-inbuilt'
+                                        ? 'In-Built AI · 0 Token'
+                                        : 'Local Ollama · 0 Cloud Token'}
                                   </span>
                                 )}
                                 {msg.savedToLocalAi && (
@@ -1332,7 +1336,10 @@ export const AiAssistantPage: React.FC = () => {
                           <span>{new Date(msg.createdAt).toLocaleTimeString()}</span>
                           {msg.usage && (
                             <span>
-                              · {msg.providerKey === 'local-cache' ? '0 external tokens (local)' : `${msg.usage.totalTokens} tokens`}
+                              ·{' '}
+                              {msg.providerKey === 'local-cache' || msg.providerKey === 'local-inbuilt'
+                                ? '0 external tokens (local)'
+                                : `${msg.usage.totalTokens} tokens`}
                             </span>
                           )}
                           {!isUser && msg.messageId > 0 && (
