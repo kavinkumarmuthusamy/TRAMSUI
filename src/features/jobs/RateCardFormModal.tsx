@@ -191,7 +191,10 @@ export const RateCardFormModal: React.FC<RateCardFormModalProps> = ({
         mode === 'implementMaster' || mode === 'vehicle' || mode === 'vehicleType'
           ? prev.implementMasterId
           : '',
-      implementAssetId: mode === 'implementAsset' ? prev.implementAssetId : '',
+      implementAssetId:
+        mode === 'implementAsset' || mode === 'vehicle' || mode === 'vehicleType'
+          ? prev.implementAssetId
+          : '',
     }));
   };
 
@@ -274,7 +277,12 @@ export const RateCardFormModal: React.FC<RateCardFormModalProps> = ({
           ? Number(form.implementMasterId)
           : null,
       implementAssetId:
-        form.targetMode === 'implementAsset' && form.implementAssetId ? Number(form.implementAssetId) : null,
+        (form.targetMode === 'implementAsset' ||
+          form.targetMode === 'vehicle' ||
+          form.targetMode === 'vehicleType') &&
+        form.implementAssetId
+          ? Number(form.implementAssetId)
+          : null,
       customerId: form.customerId ? Number(form.customerId) : null,
       waitingChargePerHour: form.waitingChargePerHour !== '' ? Number(form.waitingChargePerHour) : null,
       isActive: form.isActive,
@@ -419,22 +427,50 @@ export const RateCardFormModal: React.FC<RateCardFormModalProps> = ({
             </div>
           )}
           {(form.targetMode === 'vehicle' || form.targetMode === 'vehicleType') && (
-            <div className="min-w-0">
-              <Select
-                label="Implement Category (Optional)"
-                clearable
-                searchable
-                placeholder="Vehicle Only (All / None)"
-                value={form.implementMasterId}
-                onChange={(e) => setForm((p) => ({ ...p, implementMasterId: e.target.value }))}
-                options={implementMasters
-                  .filter((m) => m.isActive || String(m.implementationMasterId) === form.implementMasterId)
-                  .map((m) => ({
-                    value: m.implementationMasterId,
-                    label: m.typeName ? `${m.implementationName} (${m.typeName})` : m.implementationName,
+            <>
+              <div className="min-w-0">
+                <Select
+                  label="Implement Category (Optional)"
+                  clearable
+                  searchable
+                  placeholder="Vehicle Only (All / None)"
+                  value={form.implementMasterId}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      implementMasterId: e.target.value,
+                      implementAssetId: e.target.value ? '' : p.implementAssetId,
+                    }))
+                  }
+                  options={implementMasters
+                    .filter((m) => m.isActive || String(m.implementationMasterId) === form.implementMasterId)
+                    .map((m) => ({
+                      value: m.implementationMasterId,
+                      label: m.typeName ? `${m.implementationName} (${m.typeName})` : m.implementationName,
+                    }))}
+                />
+              </div>
+              <div className="min-w-0">
+                <Select
+                  label="Specific Implement Asset (Optional)"
+                  clearable
+                  searchable
+                  placeholder="All Implements (None)"
+                  value={form.implementAssetId}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      implementAssetId: e.target.value,
+                      implementMasterId: e.target.value ? '' : p.implementMasterId,
+                    }))
+                  }
+                  options={implementsList.map((i) => ({
+                    value: i.implementAssetId,
+                    label: `${i.implementCode}${i.name ? ` — ${i.name}` : ''}`,
                   }))}
-              />
-            </div>
+                />
+              </div>
+            </>
           )}
 
           <div className="min-w-0">

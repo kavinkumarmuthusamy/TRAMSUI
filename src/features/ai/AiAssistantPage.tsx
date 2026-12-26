@@ -746,6 +746,17 @@ export const AiAssistantPage: React.FC = () => {
       toast.warning('Please select a maintenance type for the maintenance record.');
       return;
     }
+    const parsedNextReading = reviewNextReading.trim() ? Number(reviewNextReading) : undefined;
+    if (reviewTargetAction === 'create_maintenance_reading' && parsedNextReading !== undefined) {
+      if (!Number.isFinite(parsedNextReading) || parsedNextReading < 0) {
+        toast.warning('Please enter a valid non-negative next service reading.');
+        return;
+      }
+      if (parsedNextReading < parsedReading) {
+        toast.warning('Next service reading must be greater than or equal to service reading.');
+        return;
+      }
+    }
 
     setPreparingMeterSave(true);
     try {
@@ -757,7 +768,7 @@ export const AiAssistantPage: React.FC = () => {
         readingValue: parsedReading,
         maintenanceTypeId: reviewMaintenanceTypeId ? Number(reviewMaintenanceTypeId) : undefined,
         serviceDate: reviewServiceDate || undefined,
-        nextServiceReading: reviewNextReading ? Number(reviewNextReading) : undefined,
+        nextServiceReading: parsedNextReading,
         notes: reviewNotes.trim() || undefined,
       });
       setActiveProposal(proposal);
