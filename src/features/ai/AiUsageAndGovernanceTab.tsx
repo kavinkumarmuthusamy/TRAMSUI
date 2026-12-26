@@ -330,7 +330,13 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
                   <tbody className="divide-y divide-line">
                     {usage.breakdown.map((row, idx) => (
                       <tr key={`${row.providerKey}-${row.modelName}-${row.purpose}-${idx}`} className="hover:bg-subtle/40">
-                        <td className="py-2.5 pr-3 font-medium text-heading capitalize">{row.providerKey}</td>
+                        <td className="py-2.5 pr-3 font-medium text-heading capitalize">
+                          {row.providerKey === 'local-cache'
+                            ? 'Local Learned AI (0 Token)'
+                            : row.providerKey === 'local'
+                              ? 'Local Ollama LLM'
+                              : row.providerKey}
+                        </td>
                         <td className="py-2.5 px-3 font-mono text-[11px] text-ink">{row.modelName}</td>
                         <td className="py-2.5 px-3">
                           <Badge color="slate">{row.purpose}</Badge>

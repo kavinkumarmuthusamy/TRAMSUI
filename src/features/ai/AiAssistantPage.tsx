@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BarChart3,
   BookOpen,
+  BookmarkCheck,
   Camera,
   CheckCircle2,
+  Cpu,
   FileText,
   Globe,
   Lock,
@@ -63,6 +65,7 @@ interface UiChatMessage extends AiMessageDto {
   usage?: AiUsageSummaryItemDto | null;
   injectionWarning?: string | null;
   fallbackNotice?: string | null;
+  savedToLocalAi?: boolean;
 }
 
 const LANGUAGE_OPTIONS = [
@@ -114,7 +117,7 @@ export const AiAssistantPage: React.FC = () => {
 
   // Providers & studio options
   const [providers, setProviders] = useState<AiProviderInfoDto[]>([]);
-  const [selectedProvider, setSelectedProvider] = useState<string>('gemini');
+  const [selectedProvider, setSelectedProvider] = useState<string>('auto');
   const [language, setLanguage] = useState<string>('tanglish');
   const [useRag, setUseRag] = useState<boolean>(true);
   const [autoSpeak, setAutoSpeak] = useState<boolean>(true);
@@ -154,6 +157,7 @@ export const AiAssistantPage: React.FC = () => {
     assistantResponse: string;
   } | null>(null);
   const [correctionText, setCorrectionText] = useState<string>('');
+  const [saveFeedbackToLocalAi, setSaveFeedbackToLocalAi] = useState<boolean>(true);
   const [submittingFeedback, setSubmittingFeedback] = useState<boolean>(false);
 
   // Meter photo modal state
@@ -268,7 +272,11 @@ export const AiAssistantPage: React.FC = () => {
         setProviders(provList.value);
         const firstEnabled = provList.value.find((p) => p.enabled);
         if (firstEnabled) {
-          setSelectedProvider(firstEnabled.providerKey);
+          setSelectedProvider((prev) =>
+            prev && (prev === 'auto' || provList.value.some((p) => p.providerKey === prev && p.enabled))
+              ? prev
+              : 'auto'
+          );
           setChatError(null);
         } else if (provList.value.length > 0) {
           setChatError(
@@ -802,21 +810,57 @@ export const AiAssistantPage: React.FC = () => {
       assistantResponse: msg.content,
     });
     setCorrectionText('');
+    setSaveFeedbackToLocalAi(rating > 0 && canModerateFeedback);
+  };
+
+  const handleQuickTeachLocalAi = async (msg: UiChatMessage, idx: number) => {
+    if (submittingFeedback) return;
+    const prevUser = messages
+      .slice(0, idx)
+      .reverse()
+      .find((m) => m.role === 'user');
+    setSubmittingFeedback(true);
+    try {
+      const resp = await aiService.submitFeedback({
+        conversationId: activeConversationId,
+        messageId: msg.messageId > 0 ? msg.messageId : undefined,
+        rating: 1,
+        userPrompt: prevUser?.content || '(conversation message)',
+        assistantResponse: msg.content,
+        saveAsLocalSkill: true,
+      });
+      setMessages((prev) =>
+        prev.map((m) => (m.messageId === msg.messageId ? { ...m, savedToLocalAi: true } : m))
+      );
+      toast.success(resp.message || 'Saved to Local AI for 0-token reuse.');
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Failed to save reply to Local AI.'));
+    } finally {
+      setSubmittingFeedback(false);
+    }
   };
 
   const handleSubmitFeedback = async () => {
     if (!feedbackTarget || submittingFeedback) return;
     setSubmittingFeedback(true);
     try {
-      await aiService.submitFeedback({
+      const resp = await aiService.submitFeedback({
         conversationId: activeConversationId,
         messageId: feedbackTarget.messageId > 0 ? feedbackTarget.messageId : undefined,
         rating: feedbackTarget.rating,
         userPrompt: feedbackTarget.userPrompt,
         assistantResponse: feedbackTarget.assistantResponse,
         correctedGuidance: correctionText.trim() || undefined,
+        saveAsLocalSkill: feedbackTarget.rating > 0 && saveFeedbackToLocalAi,
       });
-      toast.success('Feedback recorded for admin review.');
+      if (feedbackTarget.rating > 0 && saveFeedbackToLocalAi) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.messageId === feedbackTarget.messageId ? { ...m, savedToLocalAi: true } : m
+          )
+        );
+      }
+      toast.success(resp.message || 'Feedback recorded for admin review.');
       setFeedbackTarget(null);
       setCorrectionText('');
     } catch (err) {
@@ -874,6 +918,19 @@ export const AiAssistantPage: React.FC = () => {
         {/* Center Model Pills */}
         {activeTab === 'chat' && providers.length > 0 && (
           <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-canvas border border-line">
+            <button
+              type="button"
+              title="Use verified Local Learned AI first (0 cloud tokens), then Local Ollama (if enabled), then Cloud fallback"
+              onClick={() => setSelectedProvider('auto')}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                selectedProvider === 'auto'
+                  ? 'bg-emerald-600 text-white shadow-sm'
+                  : 'text-secondary hover:text-heading hover:bg-surface/60'
+              }`}
+            >
+              <Cpu className="w-3 h-3" />
+              <span>{t('Local-First Auto')}</span>
+            </button>
             {providers.map((prov) => {
               const isSelected = selectedProvider === prov.providerKey;
               return (
@@ -1178,6 +1235,17 @@ export const AiAssistantPage: React.FC = () => {
                                   <Sparkles className="w-2.5 h-2.5 text-white" />
                                 </span>
                                 <span>TRAMS AI</span>
+                                {(msg.providerKey === 'local-cache' || msg.providerKey === 'local') && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                    <Cpu className="w-2.5 h-2.5" />
+                                    {msg.providerKey === 'local-cache' ? 'Local Learned · 0 Token' : 'Local Ollama · 0 Cloud Token'}
+                                  </span>
+                                )}
+                                {msg.savedToLocalAi && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-500/35 text-[9px] font-semibold text-sky-700 dark:text-sky-300">
+                                    Saved Local
+                                  </span>
+                                )}
                                 {msg.modelName && (
                                   <span className="font-mono font-normal text-[10px] text-secondary">
                                     · {msg.modelName}
@@ -1262,9 +1330,13 @@ export const AiAssistantPage: React.FC = () => {
 
                         <div className="flex flex-wrap items-center gap-2 mt-1 px-1 text-[10px] text-secondary">
                           <span>{new Date(msg.createdAt).toLocaleTimeString()}</span>
-                          {msg.usage && <span>· {msg.usage.totalTokens} tokens</span>}
+                          {msg.usage && (
+                            <span>
+                              · {msg.providerKey === 'local-cache' ? '0 external tokens (local)' : `${msg.usage.totalTokens} tokens`}
+                            </span>
+                          )}
                           {!isUser && msg.messageId > 0 && (
-                            <span className="inline-flex items-center gap-1 ml-1">
+                            <span className="inline-flex items-center gap-1.5 ml-1">
                               <button
                                 type="button"
                                 aria-label={t('Helpful response')}
@@ -1281,6 +1353,18 @@ export const AiAssistantPage: React.FC = () => {
                               >
                                 <ThumbsDown className="w-3 h-3" />
                               </button>
+                              {canModerateFeedback && msg.providerKey !== 'local-cache' && !msg.savedToLocalAi && (
+                                <button
+                                  type="button"
+                                  disabled={submittingFeedback}
+                                  onClick={() => void handleQuickTeachLocalAi(msg, idx)}
+                                  title={t('Confirm solution and save to Local AI so repeats cost 0 cloud tokens')}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-line bg-surface hover:bg-emerald-500/10 hover:border-emerald-500/40 text-[10px] font-medium text-heading transition-colors"
+                                >
+                                  <BookmarkCheck className="w-3 h-3 text-emerald-600" />
+                                  <span>{t('Teach Local AI')}</span>
+                                </button>
+                              )}
                             </span>
                           )}
                         </div>
@@ -1447,6 +1531,17 @@ export const AiAssistantPage: React.FC = () => {
                       placeholder={t('Optional correction or clarification for future answers...')}
                       className="flex-1 px-3 py-1.5 rounded-xl border border-input-border bg-input-bg text-xs text-heading placeholder:text-secondary"
                     />
+                    {feedbackTarget.rating > 0 && (
+                      <label className="inline-flex items-center gap-1.5 text-[11px] text-heading px-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={saveFeedbackToLocalAi}
+                          onChange={(e) => setSaveFeedbackToLocalAi(e.target.checked)}
+                          className="rounded border-line"
+                        />
+                        <span>{t('Save to Local AI (0 tokens)')}</span>
+                      </label>
+                    )}
                     <Button size="sm" isLoading={submittingFeedback} onClick={() => void handleSubmitFeedback()}>
                       {t('Submit')}
                     </Button>

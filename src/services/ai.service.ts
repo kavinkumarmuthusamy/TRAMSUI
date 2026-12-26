@@ -103,9 +103,10 @@ export const aiService = {
     userPrompt: string;
     assistantResponse: string;
     correctedGuidance?: string;
-  }): Promise<AiFeedbackDto> {
+    saveAsLocalSkill?: boolean;
+  }): Promise<ApiResponse<AiFeedbackDto>> {
     const res = await api.post<ApiResponse<AiFeedbackDto>>('/ai/feedback', payload);
-    return res.data.data;
+    return res.data;
   },
 
   async listFeedback(): Promise<AiFeedbackDto[]> {
