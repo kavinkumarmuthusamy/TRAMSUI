@@ -137,10 +137,10 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
       aria-modal="true"
       aria-label={t('TRAMS AI Voice Studio')}
       style={{ backgroundColor: 'rgba(2, 6, 23, 0.97)' }}
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-slate-950/[0.97] backdrop-blur-2xl text-white p-4 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 h-[100dvh] z-50 flex flex-col justify-between bg-slate-950/[0.97] backdrop-blur-2xl text-white p-3 sm:p-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto"
     >
       {/* Top Bar */}
-      <div className="max-w-4xl w-full mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div className="max-w-4xl w-full mx-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-full trams-siri-orb flex items-center justify-center shadow-lg">
             <Sparkles className="w-4 h-4 text-white" />
@@ -243,12 +243,12 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
       </div>
 
       {/* Center Interactive Orb + Captions + Voice Confirmation Card */}
-      <div className="max-w-2xl w-full mx-auto my-6 flex flex-col items-center text-center space-y-6">
+      <div className="max-w-2xl w-full mx-auto my-3 sm:my-6 flex flex-col items-center text-center space-y-4 sm:space-y-6">
         <div className="relative flex items-center justify-center">
           {/* Outer atmospheric glow */}
           <div
             aria-hidden="true"
-            className={`absolute w-52 h-52 sm:w-64 sm:h-64 rounded-full blur-3xl transition-all duration-500 pointer-events-none ${
+            className={`absolute w-36 h-36 sm:w-64 sm:h-64 rounded-full blur-3xl transition-all duration-500 pointer-events-none ${
               isSpeaking
                 ? 'bg-emerald-500/35 scale-110'
                 : isListening
@@ -262,17 +262,17 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             onClick={isSpeaking ? onStopSpeaking : onToggleMic}
             disabled={!voiceSupported || confirmingProposal || phase === 'thinking'}
             aria-label={isListening ? t('Stop listening') : t('Start listening')}
-            className={`relative w-32 h-32 sm:w-40 sm:h-40 rounded-full flex items-center justify-center shadow-[0_0_60px_rgba(34,211,238,0.45)] transition-all duration-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300 ${orbClass}`}
+            className={`relative w-24 h-24 sm:w-40 sm:h-40 rounded-full flex items-center justify-center shadow-[0_0_60px_rgba(34,211,238,0.45)] transition-all duration-300 focus:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300 ${orbClass}`}
           >
-            <span className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/30 flex flex-col items-center justify-center gap-1.5">
+            <span className="w-[72px] h-[72px] sm:w-28 sm:h-28 rounded-full bg-slate-950/85 backdrop-blur-md border border-white/30 flex flex-col items-center justify-center gap-1 sm:gap-1.5">
               {isSpeaking ? (
-                <Volume2 className="w-8 h-8 text-emerald-300 animate-pulse" />
+                <Volume2 className="w-6 h-6 sm:w-8 sm:h-8 text-emerald-300 animate-pulse" />
               ) : isListening ? (
-                <Mic className="w-8 h-8 text-cyan-300" />
+                <Mic className="w-6 h-6 sm:w-8 sm:h-8 text-cyan-300" />
               ) : (
-                <Mic className="w-8 h-8 text-white" />
+                <Mic className="w-6 h-6 sm:w-8 sm:h-8 text-white" />
               )}
-              <span className="text-[10px] font-bold uppercase tracking-widest text-white">
+              <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-widest text-white">
                 {isSpeaking ? t('Tap to interrupt') : isListening ? t('Tap to stop') : t('Tap to talk')}
               </span>
             </span>
@@ -359,8 +359,8 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             <p className="text-sm font-semibold text-white">{pendingProposal.summary}</p>
 
             {pendingProposal.changes.length > 0 && (
-              <div className="rounded-xl border border-white/20 bg-slate-950/90 overflow-hidden text-xs">
-                <table className="w-full text-left border-collapse">
+              <div className="rounded-xl border border-white/20 bg-slate-950/90 overflow-x-auto text-xs">
+                <table className="w-full min-w-[300px] text-left border-collapse">
                   <thead>
                     <tr className="border-b border-white/15 text-slate-200">
                       <th className="py-1.5 px-3">{t('Field')}</th>

@@ -59,30 +59,30 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
 
   return (
     <div
-      className={`rounded-2xl border-2 p-4 shadow-card space-y-3 ${
+      className={`rounded-2xl border-2 p-3 sm:p-4 shadow-card space-y-3 min-w-0 ${
         proposal.isDestructive
           ? 'border-danger/60 bg-danger/5'
           : 'border-orange/70 bg-orange/10'
       }`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 min-w-0">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <Badge color={proposal.isDestructive ? 'red' : 'orange'}>
               {proposal.isDestructive ? 'Confirm Deletion' : 'Confirmation Required'}
             </Badge>
-            <span className="text-[11px] font-mono text-secondary">
+            <span className="text-[11px] font-mono text-secondary break-all sm:break-normal">
               {proposal.companyName} · {proposal.menuKey}:{proposal.requiredAction}
             </span>
           </div>
-          <h3 className="text-sm font-bold text-heading mt-1.5">{proposal.summary}</h3>
-          <p className="text-xs text-secondary mt-0.5">
+          <h3 className="text-sm font-bold text-heading mt-1.5 break-words">{proposal.summary}</h3>
+          <p className="text-xs text-secondary mt-0.5 break-words">
             {t('Record')}: <span className="font-semibold text-ink">{proposal.recordLabel}</span> ·{' '}
             {t('Expires')}: {new Date(proposal.expiresAt).toLocaleTimeString()}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           {canEdit && (
             <button
               type="button"
@@ -184,22 +184,22 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
         </form>
       ) : (
         proposal.changes.length > 0 && (
-          <div className="rounded-xl border border-line bg-surface overflow-hidden">
-            <table className="w-full text-left text-xs border-collapse">
+          <div className="rounded-xl border border-line bg-surface overflow-x-auto">
+            <table className="w-full min-w-[320px] text-left text-xs border-collapse">
               <thead>
                 <tr className="bg-table-subtle border-b border-line text-secondary">
-                  <th className="py-1.5 px-3">{t('Field')}</th>
-                  <th className="py-1.5 px-3">{t('Before')}</th>
-                  <th className="py-1.5 px-3">{t('After')}</th>
+                  <th className="py-1.5 px-2.5 sm:px-3">{t('Field')}</th>
+                  <th className="py-1.5 px-2.5 sm:px-3">{t('Before')}</th>
+                  <th className="py-1.5 px-2.5 sm:px-3">{t('After')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {proposal.changes.map((ch, idx) => (
                   <tr key={`${ch.field}-${idx}`}>
-                    <td className="py-1.5 px-3 font-medium text-heading">{ch.field}</td>
-                    <td className="py-1.5 px-3 text-secondary">{ch.before ?? '-'}</td>
+                    <td className="py-1.5 px-2.5 sm:px-3 font-medium text-heading break-words">{ch.field}</td>
+                    <td className="py-1.5 px-2.5 sm:px-3 text-secondary break-words">{ch.before ?? '-'}</td>
                     <td
-                      className={`py-1.5 px-3 font-semibold ${
+                      className={`py-1.5 px-2.5 sm:px-3 font-semibold break-words ${
                         proposal.isDestructive ? 'text-danger-text' : 'text-orange-text'
                       }`}
                     >
@@ -214,10 +214,11 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
       )}
 
       {!isEditing && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-end gap-2">
           <Button
             size="sm"
             variant="outline"
+            className="w-full sm:w-auto justify-center"
             disabled={confirmingProposal || revisingProposal}
             onClick={onCancelProposal}
           >
@@ -227,6 +228,7 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
             <Button
               size="sm"
               variant="outline"
+              className="w-full sm:w-auto justify-center"
               disabled={confirmingProposal || revisingProposal}
               onClick={() => setIsEditing(true)}
             >
@@ -237,7 +239,7 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
           <Button
             size="sm"
             variant={proposal.isDestructive ? 'danger' : 'primary'}
-            className={proposal.isDestructive ? '' : 'bg-orange hover:bg-orange/90 text-white'}
+            className={`w-full sm:w-auto justify-center ${proposal.isDestructive ? '' : 'bg-orange hover:bg-orange/90 text-white'}`}
             isLoading={confirmingProposal}
             disabled={revisingProposal}
             onClick={onConfirmProposal}

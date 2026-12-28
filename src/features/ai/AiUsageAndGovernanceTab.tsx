@@ -314,7 +314,7 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
               </p>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full min-w-[600px] text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-line text-secondary uppercase tracking-wider text-[11px]">
                       <th className="py-2 pr-3">{t('Provider')}</th>
@@ -491,7 +491,7 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
             <p className="text-sm text-secondary py-4 text-center">{t('No AI audit events recorded yet.')}</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full min-w-[620px] text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-line text-secondary uppercase tracking-wider text-[11px]">
                     <th className="py-2 pr-3">{t('Time')}</th>

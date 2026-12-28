@@ -138,7 +138,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
       subtitle="Extracts maximum TRAMS fields automatically and escalates to Vision AI when deeper reading is needed."
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end">
           <div>
             <label className="block text-xs font-medium text-secondary mb-1">{t('Photo Type')}</label>
             <select
@@ -167,7 +167,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
             />
           </div>
 
-          <div>
+          <div className="sm:col-span-2 lg:col-span-1">
             <input
               ref={fileRef}
               type="file"
@@ -577,11 +577,11 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-                  <Button size="sm" variant="outline" onClick={onAttachToChat}>
+                <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-end gap-2 pt-2">
+                  <Button size="sm" variant="outline" className="w-full sm:w-auto justify-center" onClick={onAttachToChat}>
                     {t('Ask AI About Photo')}
                   </Button>
-                  <Button size="sm" isLoading={preparingMeterSave} onClick={onPrepareSave}>
+                  <Button size="sm" className="w-full sm:w-auto justify-center" isLoading={preparingMeterSave} onClick={onPrepareSave}>
                     {t('Prepare Orange Confirmation Card')}
                   </Button>
                 </div>

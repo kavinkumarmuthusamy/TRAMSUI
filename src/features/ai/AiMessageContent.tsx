@@ -88,5 +88,5 @@ export const AiMessageContent: React.FC<AiMessageContentProps> = ({ content }) =
     );
   });
 
-  return <div className="space-y-0.5 break-words">{nodes}</div>;
+  return <div className="space-y-0.5 break-words [overflow-wrap:anywhere]">{nodes}</div>;
 };

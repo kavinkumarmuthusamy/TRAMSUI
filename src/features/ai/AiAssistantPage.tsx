@@ -4,6 +4,7 @@ import {
   BookmarkCheck,
   Camera,
   Globe,
+  Maximize2,
   MessageSquarePlus,
   Mic,
   MicOff,
@@ -72,42 +73,95 @@ const LANGUAGE_OPTIONS = [
   { value: 'hi', label: 'हिन्दी (Hindi)', voiceLang: 'hi-IN' },
 ] as const;
 
-const STARTER_CARDS = [
+interface PromptStarterCard {
+  title: string;
+  prompt: string;
+  badge: string;
+  contexts: readonly string[];
+}
+
+interface QuickPromptTemplate {
+  label: string;
+  prompt: string;
+  contexts: readonly string[];
+}
+
+const STARTER_CARDS: readonly PromptStarterCard[] = [
   {
     title: 'Quick Expense (Everyday)',
     prompt: 'Diesel 2500 TN56 UPI',
     badge: 'Entry + Edit',
+    contexts: ['expenses', 'dashboard'],
   },
   {
     title: 'Rental Job Order',
     prompt: 'Murugan TN56 4 hours rate 1200',
     badge: 'Job Entry',
+    contexts: ['jobs', 'dashboard'],
   },
   {
     title: 'Client Payment / Balance',
     prompt: 'Murugan 5000 paid UPI',
     badge: 'Payment',
+    contexts: ['jobs', 'financials', 'dashboard'],
   },
   {
     title: 'Joined All-Table Report',
     prompt: 'Full joined report TN56 this month',
     badge: 'Smart Report',
+    contexts: ['reports', 'dashboard'],
   },
-] as const;
+  {
+    title: 'Fleet Vehicle Check',
+    prompt: 'List active vehicles and meter readings',
+    badge: 'Fleet',
+    contexts: ['vehicles', 'implements'],
+  },
+  {
+    title: 'Maintenance Service Log',
+    prompt: 'TN56 oil change 14900 next 15500',
+    badge: 'Service',
+    contexts: ['maintenance'],
+  },
+  {
+    title: 'Crew & Bata Settlements',
+    prompt: 'Show unsettled driver bata and advances',
+    badge: 'Crew',
+    contexts: ['drivers'],
+  },
+  {
+    title: 'Multi-Unit Rate Card',
+    prompt: 'Add rate card 5 kalappai Hours 1000',
+    badge: 'Rate Card',
+    contexts: ['financials', 'implements'],
+  },
+];
 
-const QUICK_PROMPT_TEMPLATES = [
-  { label: 'Diesel Expense', prompt: 'Diesel 2500 TN56 UPI' },
-  { label: 'New Job', prompt: 'Murugan TN56 4 hours rate 1200' },
-  { label: 'Client Payment', prompt: 'Murugan 5000 paid UPI' },
-  { label: 'Service Log', prompt: 'TN56 oil change 14900 next 15500' },
-  { label: 'Meter Reading', prompt: 'TN56 14850 km' },
-  { label: 'Add Client', prompt: 'Client Ramesh 9876543210' },
-  { label: 'Salary Advance', prompt: 'Ravi advance 1000' },
-  { label: 'Client Balance?', prompt: 'Murugan balance evlo?' },
-  { label: 'Joined Report', prompt: 'Full joined report TN56 this month' },
-] as const;
+const QUICK_PROMPT_TEMPLATES: readonly QuickPromptTemplate[] = [
+  { label: 'Diesel Expense', prompt: 'Diesel 2500 TN56 UPI', contexts: ['expenses', 'vehicles'] },
+  { label: 'New Job', prompt: 'Murugan TN56 4 hours rate 1200', contexts: ['jobs'] },
+  { label: 'Client Payment', prompt: 'Murugan 5000 paid UPI', contexts: ['jobs', 'financials'] },
+  { label: 'Service Log', prompt: 'TN56 oil change 14900 next 15500', contexts: ['maintenance', 'vehicles'] },
+  { label: 'Meter Reading', prompt: 'TN56 14850 km', contexts: ['vehicles', 'maintenance', 'jobs'] },
+  { label: 'Add Client', prompt: 'Client Ramesh 9876543210', contexts: ['jobs', 'drivers'] },
+  { label: 'Salary Advance', prompt: 'Ravi advance 1000', contexts: ['drivers', 'financials'] },
+  { label: 'Client Balance?', prompt: 'Murugan balance evlo?', contexts: ['jobs', 'financials', 'reports'] },
+  { label: 'Joined Report', prompt: 'Full joined report TN56 this month', contexts: ['reports', 'financials', 'expenses'] },
+];
 
-export const AiAssistantPage: React.FC = () => {
+export interface AiAssistantPageProps {
+  compact?: boolean;
+  screenContext?: string;
+  onExpandFullScreen?: () => void;
+  onCloseDrawer?: () => void;
+}
+
+export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
+  compact = false,
+  screenContext,
+  onExpandFullScreen,
+  onCloseDrawer,
+}) => {
   const { t } = useTranslation();
   const { user } = useAuth();
   const activeTenantId = useAuthStore((s) => s.activeTenantId);
@@ -123,6 +177,26 @@ export const AiAssistantPage: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<'chat' | 'usage'>('chat');
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
+  const [mobileHistoryOpen, setMobileHistoryOpen] = useState<boolean>(false);
+
+  const visibleStarterCards = useMemo(() => {
+    if (!screenContext) return STARTER_CARDS.slice(0, 4);
+    const prioritized = [...STARTER_CARDS].sort((a, b) => {
+      const aMatch = a.contexts.includes(screenContext) ? 0 : 1;
+      const bMatch = b.contexts.includes(screenContext) ? 0 : 1;
+      return aMatch - bMatch;
+    });
+    return prioritized.slice(0, 4);
+  }, [screenContext]);
+
+  const orderedQuickPrompts = useMemo(() => {
+    if (!screenContext) return QUICK_PROMPT_TEMPLATES;
+    return [...QUICK_PROMPT_TEMPLATES].sort((a, b) => {
+      const aMatch = a.contexts.includes(screenContext) ? 0 : 1;
+      const bMatch = b.contexts.includes(screenContext) ? 0 : 1;
+      return aMatch - bMatch;
+    });
+  }, [screenContext]);
 
   // Providers & studio options
   const [providers, setProviders] = useState<AiProviderInfoDto[]>([]);
@@ -707,6 +781,7 @@ export const AiAssistantPage: React.FC = () => {
   };
 
   const handleSelectConversation = async (conversationId: number) => {
+    setMobileHistoryOpen(false);
     setActiveConversationId(conversationId);
     setActiveProposal(null);
     setVoiceConfirmArmed(false);
@@ -724,6 +799,7 @@ export const AiAssistantPage: React.FC = () => {
   };
 
   const handleNewChat = () => {
+    setMobileHistoryOpen(false);
     setActiveConversationId(null);
     setMessages([]);
     setActiveProposal(null);
@@ -1017,24 +1093,106 @@ export const AiAssistantPage: React.FC = () => {
 
   const firstName = (user?.name || 'Operator').split(' ')[0];
 
+  const handleToggleHistory = () => {
+    if (compact || (typeof window !== 'undefined' && window.innerWidth < 768)) {
+      setMobileHistoryOpen((p) => !p);
+    } else {
+      setSidebarOpen((p) => !p);
+    }
+  };
+
+  const historyPanelContent = (
+    <>
+      <Button size="sm" className="w-full rounded-xl mb-3 shrink-0" onClick={handleNewChat}>
+        <MessageSquarePlus className="w-4 h-4" />
+        {t('New Chat')}
+      </Button>
+
+      <p className="text-[10px] font-bold uppercase tracking-wider text-secondary px-1 mb-2 shrink-0">
+        {t('Recent Conversations')}
+      </p>
+
+      <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
+        {loadingConvos && conversations.length === 0 ? (
+          <p className="text-xs text-secondary text-center py-6">{t('Loading chats...')}</p>
+        ) : conversations.length === 0 ? (
+          <p className="text-xs text-secondary text-center py-6">
+            {t('Your chats in this company appear here.')}
+          </p>
+        ) : (
+          conversations.map((c) => {
+            const isSelected = activeConversationId === c.conversationId;
+            return (
+              <div
+                key={c.conversationId}
+                onClick={() => void handleSelectConversation(c.conversationId)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') void handleSelectConversation(c.conversationId);
+                }}
+                className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left cursor-pointer transition-colors ${
+                  isSelected
+                    ? 'bg-accent-soft border-accent-border text-accent-text'
+                    : 'bg-transparent border-transparent hover:bg-subtle text-ink'
+                }`}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold truncate">{c.title || 'TRAMS AI Chat'}</p>
+                  <p className="text-[10px] text-secondary truncate mt-0.5">
+                    {new Date(c.updatedAt || c.createdAt).toLocaleDateString()} · {c.language.toUpperCase()}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => void handleDeleteConversation(e, c.conversationId)}
+                  aria-label={t('Delete conversation')}
+                  className="p-1.5 rounded-lg hover:bg-danger/15 text-secondary hover:text-danger-text opacity-85 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 transition-opacity shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </>
+  );
+
   return (
-    <div className="space-y-3">
+    <div className={compact ? 'flex flex-col h-full min-h-0 gap-2' : 'space-y-3'}>
       {/* Slim Frosted Gemini-Style Studio Bar */}
-      <div className="bg-surface/95 backdrop-blur-md border border-line rounded-2xl px-3 sm:px-4 py-2.5 shadow-card flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="bg-surface/95 backdrop-blur-md border border-line rounded-2xl px-2.5 sm:px-4 py-2 sm:py-2.5 shadow-card flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
           {activeTab === 'chat' && (
-            <button
-              type="button"
-              onClick={() => setSidebarOpen((p) => !p)}
-              aria-label={sidebarOpen ? t('Hide conversations') : t('Show conversations')}
-              className="w-8 h-8 rounded-xl border border-line bg-canvas hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading transition-colors"
-            >
-              {sidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleToggleHistory}
+                aria-label={sidebarOpen ? t('Hide conversations') : t('Show conversations')}
+                title={t('Conversations')}
+                className="w-8 h-8 rounded-xl border border-line bg-canvas hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading transition-colors shrink-0"
+              >
+                {(compact ? mobileHistoryOpen : sidebarOpen) ? (
+                  <PanelLeftClose className="w-4 h-4" />
+                ) : (
+                  <PanelLeftOpen className="w-4 h-4" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleNewChat}
+                aria-label={t('New Chat')}
+                title={t('New Chat')}
+                className={`${compact ? 'inline-flex' : 'inline-flex md:hidden'} w-8 h-8 rounded-xl border border-line bg-canvas hover:bg-subtle items-center justify-center text-secondary hover:text-heading transition-colors shrink-0`}
+              >
+                <MessageSquarePlus className="w-4 h-4" />
+              </button>
+            </>
           )}
 
-          <div className="w-8 h-8 rounded-full trams-siri-orb flex items-center justify-center shrink-0 shadow-sm">
-            <Sparkles className="w-4 h-4 text-white" />
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full trams-siri-orb flex items-center justify-center shrink-0 shadow-sm">
+            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
           </div>
 
           <div className="min-w-0">
@@ -1042,24 +1200,31 @@ export const AiAssistantPage: React.FC = () => {
               <h1 className="text-sm sm:text-base font-bold text-heading tracking-tight truncate">
                 TRAMS AI
               </h1>
-              <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-accent-soft border border-accent-border text-[10px] font-semibold text-accent-text">
-                {t('Siri & Gemini Voice')}
-              </span>
+              {!compact && (
+                <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-accent-soft border border-accent-border text-[10px] font-semibold text-accent-text whitespace-nowrap">
+                  {t('Siri & Gemini Voice')}
+                </span>
+              )}
+              {compact && screenContext && (
+                <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-accent-soft border border-accent-border text-[10px] font-semibold text-accent-text capitalize whitespace-nowrap">
+                  {t(screenContext)}
+                </span>
+              )}
             </div>
           </div>
         </div>
 
         {/* Right Controls */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
           {activeTab === 'chat' && (
             <>
-              <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-line bg-input-bg text-[11px] font-semibold text-heading">
-                <Globe className="w-3.5 h-3.5 text-accent-text" />
+              <label className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border border-line bg-input-bg text-[11px] font-semibold text-heading">
+                <Globe className="w-3.5 h-3.5 text-accent-text shrink-0" />
                 <select
                   aria-label={t('Language')}
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  className="bg-input-bg text-heading focus:outline-none cursor-pointer"
+                  className="bg-input-bg text-heading focus:outline-none cursor-pointer max-w-[96px] sm:max-w-[135px]"
                 >
                   {LANGUAGE_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value} className="bg-surface text-heading">
@@ -1078,157 +1243,184 @@ export const AiAssistantPage: React.FC = () => {
                       setAutoSpeak((p) => !p);
                     }}
                     title={autoSpeak ? t('Spoken replies enabled') : t('Spoken replies muted')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
+                    className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
                       autoSpeak
                         ? 'bg-success/10 border-success/30 text-success-text'
                         : 'bg-canvas border-line text-secondary'
                     }`}
                   >
                     {autoSpeak ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                    <span className="hidden md:inline">{autoSpeak ? t('Voice On') : t('Voice Off')}</span>
+                    {!compact && (
+                      <span className="hidden md:inline">{autoSpeak ? t('Voice On') : t('Voice Off')}</span>
+                    )}
                   </button>
 
-                  <select
-                    aria-label={t('Assistant Voice')}
-                    value={selectedVoiceURI}
-                    onChange={(e) => {
-                      setSelectedVoiceURI(e.target.value);
-                      previewVoice(voiceLang, e.target.value, voicePreset);
-                    }}
-                    title={t('Change assistant voice')}
-                    className="hidden sm:inline-block max-w-[140px] px-2.5 py-1.5 rounded-xl border border-line bg-input-bg text-[11px] font-semibold text-heading focus:outline-none cursor-pointer"
-                  >
-                    <option value="auto" className="bg-surface text-heading">
-                      {t('Auto Voice')}
-                    </option>
-                    {availableVoices.map((v) => (
-                      <option key={v.voiceURI} value={v.voiceURI} className="bg-surface text-heading">
-                        {v.name} ({v.lang})
-                      </option>
-                    ))}
-                  </select>
+                  {!compact && (
+                    <>
+                      <select
+                        aria-label={t('Assistant Voice')}
+                        value={selectedVoiceURI}
+                        onChange={(e) => {
+                          setSelectedVoiceURI(e.target.value);
+                          previewVoice(voiceLang, e.target.value, voicePreset);
+                        }}
+                        title={t('Change assistant voice')}
+                        className="hidden sm:inline-block max-w-[140px] px-2.5 py-1.5 rounded-xl border border-line bg-input-bg text-[11px] font-semibold text-heading focus:outline-none cursor-pointer"
+                      >
+                        <option value="auto" className="bg-surface text-heading">
+                          {t('Auto Voice')}
+                        </option>
+                        {availableVoices.map((v) => (
+                          <option key={v.voiceURI} value={v.voiceURI} className="bg-surface text-heading">
+                            {v.name} ({v.lang})
+                          </option>
+                        ))}
+                      </select>
 
-                  <select
-                    aria-label={t('Voice Tone')}
-                    value={voicePreset}
-                    onChange={(e) => {
-                      const next = e.target.value as AiVoicePreset;
-                      setVoicePreset(next);
-                      previewVoice(voiceLang, selectedVoiceURI, next);
-                    }}
-                    title={t('Change voice tone / speed')}
-                    className="hidden lg:inline-block px-2.5 py-1.5 rounded-xl border border-line bg-input-bg text-[11px] font-semibold text-heading focus:outline-none cursor-pointer"
-                  >
-                    {VOICE_PRESET_OPTIONS.map((p) => (
-                      <option key={p.value} value={p.value} className="bg-surface text-heading">
-                        {t(p.label)}
-                      </option>
-                    ))}
-                  </select>
+                      <select
+                        aria-label={t('Voice Tone')}
+                        value={voicePreset}
+                        onChange={(e) => {
+                          const next = e.target.value as AiVoicePreset;
+                          setVoicePreset(next);
+                          previewVoice(voiceLang, selectedVoiceURI, next);
+                        }}
+                        title={t('Change voice tone / speed')}
+                        className="hidden lg:inline-block px-2.5 py-1.5 rounded-xl border border-line bg-input-bg text-[11px] font-semibold text-heading focus:outline-none cursor-pointer"
+                      >
+                        {VOICE_PRESET_OPTIONS.map((p) => (
+                          <option key={p.value} value={p.value} className="bg-surface text-heading">
+                            {t(p.label)}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
                 </>
               )}
 
               <button
                 type="button"
                 onClick={() => setMeterModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-line bg-canvas hover:bg-subtle text-[11px] font-semibold text-heading transition-colors"
+                title={t('Meter / Bill')}
+                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl border border-line bg-canvas hover:bg-subtle text-[11px] font-semibold text-heading transition-colors"
               >
                 <Camera className="w-3.5 h-3.5 text-accent-text" />
-                <span className="hidden sm:inline">{t('Meter / Bill')}</span>
+                {!compact && <span className="hidden sm:inline">{t('Meter / Bill')}</span>}
               </button>
             </>
           )}
 
-          {canViewUsageTab && (
+          {canViewUsageTab && !compact && (
             <button
               type="button"
               onClick={() => setActiveTab((p) => (p === 'chat' ? 'usage' : 'chat'))}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
+              title={activeTab === 'usage' ? t('Back to Chat') : t('Usage & Audit')}
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
                 activeTab === 'usage'
                   ? 'bg-accent text-accent-ink border-transparent'
                   : 'bg-canvas border-line text-heading hover:bg-subtle'
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5" />
-              <span>{activeTab === 'usage' ? t('Back to Chat') : t('Usage & Audit')}</span>
+              <span className="hidden sm:inline">
+                {activeTab === 'usage' ? t('Back to Chat') : t('Usage & Audit')}
+              </span>
+            </button>
+          )}
+
+          {compact && onExpandFullScreen && (
+            <button
+              type="button"
+              onClick={onExpandFullScreen}
+              aria-label={t('Expand to full screen')}
+              title={t('Open full-screen TRAMS AI')}
+              className="w-8 h-8 rounded-xl border border-line bg-canvas hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading transition-colors"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+
+          {compact && onCloseDrawer && (
+            <button
+              type="button"
+              onClick={onCloseDrawer}
+              aria-label={t('Close')}
+              title={t('Close')}
+              className="w-8 h-8 rounded-xl border border-line bg-canvas hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading transition-colors"
+            >
+              <X className="w-4 h-4" />
             </button>
           )}
         </div>
       </div>
 
-      {activeTab === 'usage' && canViewUsageTab ? (
+      {activeTab === 'usage' && canViewUsageTab && !compact ? (
         <AiUsageAndGovernanceTab
           canModerateFeedback={canModerateFeedback}
           canViewAudit={canViewAudit}
           canViewUsage={canViewUsageTab}
         />
       ) : (
-        <div className="flex gap-3 items-stretch min-h-[calc(100vh-146px)] max-h-[calc(100vh-146px)]">
-          {/* Collapsible History Drawer */}
-          {sidebarOpen && (
+        <div
+          className={
+            compact
+              ? 'relative flex flex-1 min-h-0 gap-2 overflow-hidden'
+              : 'relative flex gap-3 items-stretch h-[calc(100dvh-195px)] sm:h-[calc(100dvh-152px)] md:h-[calc(100dvh-140px)] min-h-[380px]'
+          }
+        >
+          {/* Desktop Collapsible History Drawer */}
+          {!compact && sidebarOpen && (
             <aside className="hidden md:flex w-64 shrink-0 flex-col bg-surface border border-line rounded-2xl p-3 shadow-card overflow-hidden">
-              <Button size="sm" className="w-full rounded-xl mb-3" onClick={handleNewChat}>
-                <MessageSquarePlus className="w-4 h-4" />
-                {t('New Chat')}
-              </Button>
-
-              <p className="text-[10px] font-bold uppercase tracking-wider text-secondary px-1 mb-2">
-                {t('Recent Conversations')}
-              </p>
-
-              <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
-                {loadingConvos && conversations.length === 0 ? (
-                  <p className="text-xs text-secondary text-center py-6">{t('Loading chats...')}</p>
-                ) : conversations.length === 0 ? (
-                  <p className="text-xs text-secondary text-center py-6">
-                    {t('Your chats in this company appear here.')}
-                  </p>
-                ) : (
-                  conversations.map((c) => {
-                    const isSelected = activeConversationId === c.conversationId;
-                    return (
-                      <div
-                        key={c.conversationId}
-                        onClick={() => void handleSelectConversation(c.conversationId)}
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') void handleSelectConversation(c.conversationId);
-                        }}
-                        className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left cursor-pointer transition-colors ${
-                          isSelected
-                            ? 'bg-accent-soft border-accent-border text-accent-text'
-                            : 'bg-transparent border-transparent hover:bg-subtle text-ink'
-                        }`}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold truncate">{c.title || 'TRAMS AI Chat'}</p>
-                          <p className="text-[10px] text-secondary truncate mt-0.5">
-                            {new Date(c.updatedAt || c.createdAt).toLocaleDateString()} · {c.language.toUpperCase()}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => void handleDeleteConversation(e, c.conversationId)}
-                          aria-label={t('Delete conversation')}
-                          className="p-1 rounded-lg hover:bg-danger/15 text-secondary hover:text-danger-text opacity-0 group-hover:opacity-100 transition-opacity"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
+              {historyPanelContent}
             </aside>
+          )}
+
+          {/* Mobile & Compact Drawer Slide-Over History */}
+          {mobileHistoryOpen && (
+            <div
+              className={
+                compact
+                  ? 'absolute inset-0 z-30 flex rounded-2xl overflow-hidden'
+                  : 'fixed inset-0 z-50 md:hidden flex'
+              }
+              role="dialog"
+              aria-modal="true"
+              aria-label={t('Recent Conversations')}
+            >
+              <div
+                className={
+                  compact
+                    ? 'absolute inset-0 bg-slate-950/55 backdrop-blur-[2px]'
+                    : 'fixed inset-0 bg-slate-950/55 backdrop-blur-[2px]'
+                }
+                onClick={() => setMobileHistoryOpen(false)}
+              />
+              <aside className="relative z-10 w-72 max-w-[85%] h-full flex flex-col bg-surface border-r border-line p-3 shadow-2xl overflow-hidden">
+                <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-line shrink-0">
+                  <span className="text-xs font-bold text-heading">{t('Conversations')}</span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileHistoryOpen(false)}
+                    aria-label={t('Close')}
+                    className="w-7 h-7 rounded-lg border border-line bg-canvas hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {historyPanelContent}
+              </aside>
+            </div>
           )}
 
           {/* Main Gemini / Siri Chat Workspace */}
           <section className="flex-1 min-w-0 bg-surface border border-line rounded-2xl shadow-card flex flex-col overflow-hidden relative">
-            <div className="flex-1 overflow-y-auto px-3 sm:px-6 py-5">
-              <div className="max-w-3xl mx-auto space-y-5">
+            <div className={`flex-1 overflow-y-auto px-2.5 sm:px-6 ${compact ? 'py-3 sm:py-4' : 'py-4 sm:py-5'}`}>
+              <div className="max-w-3xl mx-auto space-y-4 sm:space-y-5">
                 {messages.length === 0 ? (
-                  <div className="py-6 sm:py-10 flex flex-col items-center text-center space-y-6">
+                  <div
+                    className={`${compact ? 'py-3 sm:py-5 space-y-4' : 'py-4 sm:py-8 space-y-5 sm:space-y-6'} flex flex-col items-center text-center`}
+                  >
                     {/* Interactive Siri + Gemini Hero Orb */}
                     <div className="relative flex flex-col items-center">
                       <div
@@ -1238,20 +1430,20 @@ export const AiAssistantPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={openSiriVoiceStudio}
-                        className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full trams-siri-orb flex items-center justify-center shadow-[0_10px_40px_rgba(8,145,178,0.35)] hover:scale-105 transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/50"
+                        className="relative w-20 h-20 sm:w-28 sm:h-28 rounded-full trams-siri-orb flex items-center justify-center shadow-[0_10px_40px_rgba(8,145,178,0.35)] hover:scale-105 transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/50"
                         aria-label={t('Launch Voice Mode')}
                       >
-                        <span className="w-[74px] h-[74px] sm:w-[88px] sm:h-[88px] rounded-full bg-surface/95 backdrop-blur-md flex flex-col items-center justify-center gap-1 border border-line-strong">
-                          <Mic className="w-7 h-7 text-accent-text" />
-                          <span className="text-[9px] font-bold uppercase tracking-wider text-heading">
+                        <span className="w-[62px] h-[62px] sm:w-[88px] sm:h-[88px] rounded-full bg-surface/95 backdrop-blur-md flex flex-col items-center justify-center gap-0.5 sm:gap-1 border border-line-strong">
+                          <Mic className="w-5 h-5 sm:w-7 sm:h-7 text-accent-text" />
+                          <span className="text-[8px] sm:text-[9px] font-bold uppercase tracking-wider text-heading">
                             {t('Voice Live')}
                           </span>
                         </span>
                       </button>
                     </div>
 
-                    <div className="space-y-1.5 max-w-lg">
-                      <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-heading">
+                    <div className="space-y-1.5 max-w-lg px-1">
+                      <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-heading">
                         {t('Vanakkam')}, {firstName}!
                       </h2>
                       <p className="text-xs sm:text-sm text-secondary leading-relaxed">
@@ -1259,11 +1451,11 @@ export const AiAssistantPage: React.FC = () => {
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
-                      {STARTER_CARDS.map((card) => (
+                    <div className={`grid grid-cols-1 ${compact ? '' : 'sm:grid-cols-2'} gap-2 sm:gap-2.5 w-full`}>
+                      {visibleStarterCards.map((card) => (
                         <div
                           key={card.prompt}
-                          className="group text-left rounded-2xl border border-line bg-canvas/70 hover:bg-accent-soft/50 hover:border-accent-border p-3.5 transition-all flex flex-col justify-between gap-2"
+                          className="group text-left rounded-2xl border border-line bg-canvas/70 hover:bg-accent-soft/50 hover:border-accent-border p-3 sm:p-3.5 transition-all flex flex-col justify-between gap-2"
                         >
                           <button
                             type="button"
@@ -1272,7 +1464,7 @@ export const AiAssistantPage: React.FC = () => {
                           >
                             <div className="flex items-center justify-between gap-2 mb-1">
                               <span className="text-[11px] font-semibold text-accent-text">{t(card.title)}</span>
-                              <span className="px-2 py-0.5 rounded-full bg-surface border border-line text-[10px] font-medium text-secondary">
+                              <span className="px-2 py-0.5 rounded-full bg-surface border border-line text-[10px] font-medium text-secondary shrink-0">
                                 {card.badge}
                               </span>
                             </div>
@@ -1301,7 +1493,7 @@ export const AiAssistantPage: React.FC = () => {
                     return (
                       <div key={msg.messageId} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
                         <div
-                          className={`max-w-[90%] sm:max-w-[82%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words shadow-sm ${
+                          className={`max-w-[94%] sm:max-w-[84%] rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] shadow-sm ${
                             isUser
                               ? 'bg-accent text-accent-ink rounded-br-md'
                               : 'bg-elevated border border-line-strong/80 text-heading rounded-tl-md'
@@ -1524,7 +1716,7 @@ export const AiAssistantPage: React.FC = () => {
             )}
 
             {/* Gemini / ChatGPT Floating Pill Composer */}
-            <div className="border-t border-line/70 bg-surface/95 backdrop-blur-md px-3 sm:px-6 py-3">
+            <div className="border-t border-line/70 bg-surface/95 backdrop-blur-md px-2 sm:px-6 py-2 sm:py-3 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1563,7 +1755,7 @@ export const AiAssistantPage: React.FC = () => {
                 {showQuickPrompts && (
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
                     <span className="text-[10px] font-semibold text-secondary shrink-0">{t('Quick Fill')}:</span>
-                    {QUICK_PROMPT_TEMPLATES.map((item) => (
+                    {orderedQuickPrompts.map((item) => (
                       <button
                         key={item.label}
                         type="button"
@@ -1576,13 +1768,13 @@ export const AiAssistantPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="flex items-center gap-1.5 sm:gap-2 rounded-full border border-input-border bg-input-bg px-2.5 py-1.5 shadow-card focus-within:ring-2 focus-within:ring-accent/40 focus-within:border-accent transition-all">
+                <div className="flex items-center gap-1 sm:gap-2 rounded-full border border-input-border bg-input-bg px-1.5 sm:px-2.5 py-1 sm:py-1.5 shadow-card focus-within:ring-2 focus-within:ring-accent/40 focus-within:border-accent transition-all">
                   <button
                     type="button"
                     onClick={() => setMeterModalOpen(true)}
                     disabled={analyzingPhoto}
                     title={t('Upload meter / gauge / receipt photo')}
-                    className="w-9 h-9 rounded-full hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading shrink-0 transition-colors"
+                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-full hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading shrink-0 transition-colors"
                   >
                     <Camera className="w-4 h-4" />
                   </button>
@@ -1592,7 +1784,7 @@ export const AiAssistantPage: React.FC = () => {
                       type="button"
                       onClick={toggleDictateMic}
                       title={isDictating ? t('Stop dictation') : t('Dictate text into input box')}
-                      className={`w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 transition-colors ${
+                      className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full inline-flex items-center justify-center shrink-0 transition-colors ${
                         isDictating
                           ? 'bg-danger text-white animate-pulse'
                           : 'hover:bg-subtle text-secondary hover:text-heading'
@@ -1613,14 +1805,14 @@ export const AiAssistantPage: React.FC = () => {
                         ? 'Type simple (e.g. Diesel 2500 TN56 UPI / Murugan balance evlo?)...'
                         : t('Type or speak normally (e.g. Diesel 2500 TN56)...')
                     }
-                    className="flex-1 min-w-0 bg-transparent px-2 py-1.5 text-sm text-heading placeholder:text-secondary focus:outline-none"
+                    className="flex-1 min-w-0 bg-transparent px-1.5 sm:px-2 py-1.5 text-base sm:text-sm text-heading placeholder:text-secondary focus:outline-none"
                   />
 
                   <button
                     type="button"
                     onClick={() => setShowQuickPrompts((s) => !s)}
                     title={t('Toggle quick prompt templates')}
-                    className={`w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 transition-colors ${
+                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center shrink-0 transition-colors ${
                       showQuickPrompts ? 'text-accent-text bg-accent-soft/60' : 'text-secondary hover:bg-subtle'
                     }`}
                   >
@@ -1631,7 +1823,7 @@ export const AiAssistantPage: React.FC = () => {
                     type="button"
                     onClick={openSiriVoiceStudio}
                     title={t('Open Siri / Gemini Live Voice Studio')}
-                    className="w-9 h-9 rounded-full trams-siri-orb inline-flex items-center justify-center shrink-0 shadow-sm hover:scale-105 transition-transform"
+                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-full trams-siri-orb inline-flex items-center justify-center shrink-0 shadow-sm hover:scale-105 transition-transform"
                   >
                     <Sparkles className="w-4 h-4 text-white" />
                   </button>
@@ -1640,7 +1832,7 @@ export const AiAssistantPage: React.FC = () => {
                     type="submit"
                     disabled={!inputText.trim() || sending}
                     aria-label={t('Send message')}
-                    className="w-9 h-9 rounded-full bg-accent text-accent-ink hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center shrink-0 transition-colors"
+                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-accent text-accent-ink hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center shrink-0 transition-colors"
                   >
                     <Send className="w-4 h-4" />
                   </button>

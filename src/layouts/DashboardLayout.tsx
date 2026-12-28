@@ -27,6 +27,7 @@ import { APP_NAME, ROUTES } from '../constants';
 import { useAuth, usePermissions } from '../hooks';
 import { useTranslation } from '@/hooks/useTranslation';
 import { PreferenceControls, TramsLogoSeal, TramsWordmark } from '@/components/common';
+import { AiQuickDrawer } from '@/features/ai';
 import { errorLogger } from '@/services/errorLogger.service';
 
 interface NavLeafItem {
@@ -516,14 +517,15 @@ export const DashboardLayout: React.FC = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {canAccessAny(['ai_assistant', 'ai_usage', 'expenses', 'vehicles', 'jobs', 'maintenance', 'financials', 'reports']) && (
               <Link
                 to={ROUTES.AI_ASSISTANT}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent text-accent-ink hover:bg-accent-hover transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-accent text-accent-ink hover:bg-accent-hover transition-colors"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                {t('TRAMS AI')}
+                <span className="sm:hidden">{t('AI')}</span>
+                <span className="hidden sm:inline">{t('TRAMS AI')}</span>
               </Link>
             )}
 
@@ -550,6 +552,10 @@ export const DashboardLayout: React.FC = () => {
           <Outlet key={activeTenantId ?? 'default'} />
         </main>
       </div>
+
+      {canAccessAny(['ai_assistant', 'ai_usage', 'expenses', 'vehicles', 'jobs', 'maintenance', 'financials', 'reports']) && (
+        <AiQuickDrawer aiRoute={ROUTES.AI_ASSISTANT} />
+      )}
     </div>
   );
 };
