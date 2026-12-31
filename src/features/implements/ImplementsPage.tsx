@@ -28,6 +28,7 @@ import { buildAssetRelatedTables } from '../vehicles/assetDetailTables';
 import { useAuth, usePermissions, usePermittedTabs, useTranslation } from '@/hooks';
 import { useCacheStore, useToastStore } from '@/store';
 import { extractErrorMessage, formatDateTime, getAssetStatusBadgeColor, parseApiDateMs } from '@/utils';
+import { runImplementFormAiEnrich } from '@/utils/aiAssetEnrichHelper';
 
 function computeNextImplementCode(items: ImplementAssetDto[]): string {
   let max = 0;
@@ -63,6 +64,7 @@ export const ImplementsPage: React.FC = () => {
   const getOrFetch = useCacheStore((s) => s.getOrFetch);
   const invalidate = useCacheStore((s) => s.invalidate);
   const toastSuccess = useToastStore((s) => s.success);
+  const toastInfo = useToastStore((s) => s.info);
   const toastError = useToastStore((s) => s.error);
   const [masters, setMasters] = useState<ImplementationMasterDto[]>([]);
   const [vehicleTypes, setVehicleTypes] = useState<VehicleTypeDto[]>([]);
@@ -428,7 +430,27 @@ export const ImplementsPage: React.FC = () => {
               excludeFromDraft: true,
               hint: 'Auto-generated sequentially when saved.',
             },
-            { name: 'name', label: 'Display Name', type: 'text', maxLength: 150, placeholder: 'e.g. Hydraulic Rock Breaker' },
+            {
+              name: 'name',
+              label: 'Display Name',
+              type: 'text',
+              maxLength: 150,
+              placeholder: 'e.g. 5 Tyne Kalappai, SV Gear Drive Rotavator',
+              hint: 'AI auto-matches Implementation Master & spec notes when typing.',
+              onAsyncEffect: async (nextVal, _nextForm, isEdit) => {
+                if (isEdit) return;
+                return runImplementFormAiEnrich({
+                  debounceKey: 'implement-form-name',
+                  implementName: String(nextVal ?? ''),
+                  masters,
+                  onEnriched: (res) => {
+                    if (res.implementCategory) {
+                      toastInfo(`AI matched Implement Master: ${res.implementCategory}`);
+                    }
+                  },
+                });
+              },
+            },
             {
               name: 'implementMasterId',
               label: 'Implementation Master',

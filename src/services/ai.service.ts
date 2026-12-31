@@ -1,6 +1,8 @@
 import api from './api';
 import {
   AiActionProposalDto,
+  AiAssetEnrichRequestDto,
+  AiAssetEnrichResponseDto,
   AiAuditLogDto,
   AiChatResponseDto,
   AiConfirmActionResponseDto,
@@ -70,23 +72,38 @@ export const aiService = {
   },
 
   async analyzeMeterPhoto(params: {
-    file: File;
+    file?: File;
+    files?: File[];
     expectedKind?: string;
     vehicleHint?: string;
     preferredProvider?: string;
     language?: string;
     conversationId?: number | null;
+    generateStudioImage?: boolean;
   }): Promise<AiMeterAnalyzeResponseDto> {
     const form = new FormData();
-    form.append('file', params.file);
+    const uploadFiles = (params.files && params.files.length > 0
+      ? params.files
+      : params.file
+        ? [params.file]
+        : []
+    ).slice(0, 3);
+    if (uploadFiles.length === 1) {
+      form.append('file', uploadFiles[0]);
+    } else {
+      uploadFiles.forEach((f) => form.append('files', f));
+    }
     form.append('expectedKind', params.expectedKind || 'auto');
     if (params.vehicleHint) form.append('vehicleHint', params.vehicleHint);
     if (params.preferredProvider) form.append('preferredProvider', params.preferredProvider);
     if (params.language) form.append('language', params.language);
     if (params.conversationId) form.append('conversationId', String(params.conversationId));
+    if (params.generateStudioImage !== undefined) {
+      form.append('generateStudioImage', String(params.generateStudioImage));
+    }
 
     const res = await api.post<ApiResponse<AiMeterAnalyzeResponseDto>>('/ai/meter-readings/analyze', form, {
-      timeout: 95000,
+      timeout: 120000,
     });
     return res.data.data;
   },
@@ -94,7 +111,29 @@ export const aiService = {
   async prepareMeterSave(payload: {
     conversationId?: number | null;
     mediaAssetId?: number | null;
-    targetAction: 'update_vehicle_meter_reading' | 'create_maintenance_reading' | 'create_expense' | 'create_user';
+    selectedMediaAssetId?: number | null;
+    imageSelectionMode?: 'studio' | 'original' | string | null;
+    targetAction:
+      | 'update_vehicle_meter_reading'
+      | 'create_maintenance_reading'
+      | 'create_expense'
+      | 'create_user'
+      | 'create_vehicle'
+      | 'create_implement';
+    vehicleNumber?: string | null;
+    vehicleCategoryName?: string | null;
+    vehicleTypeName?: string | null;
+    brandName?: string | null;
+    modelName?: string | null;
+    fuelName?: string | null;
+    topSpeed?: number | null;
+    manufacturingYear?: number | null;
+    supportsImplements?: boolean | null;
+    ownershipType?: string | null;
+    vehicleStatus?: string | null;
+    implementCategory?: string | null;
+    implementName?: string | null;
+    compatibleVehicleType?: string | null;
     vehicleId?: number;
     readingValue?: number;
     maintenanceTypeId?: number | null;
@@ -162,6 +201,13 @@ export const aiService = {
       { timeout: 95000 }
     );
     return res.data;
+  },
+
+  async enrichAssetSpecs(payload: AiAssetEnrichRequestDto): Promise<AiAssetEnrichResponseDto> {
+    const res = await api.post<ApiResponse<AiAssetEnrichResponseDto>>('/ai/assets/enrich', payload, {
+      timeout: 95000,
+    });
+    return res.data.data;
   },
 
   async createTrainingExample(payload: AiTrainingExampleCreateDto): Promise<AiFeedbackDto> {

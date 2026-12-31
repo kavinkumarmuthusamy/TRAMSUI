@@ -41,6 +41,7 @@ import {
   validateIndianVehicleNumber,
   validateWholeNumber,
 } from '@/utils';
+import { runVehicleFormAiEnrich } from '@/utils/aiAssetEnrichHelper';
 
 const masterStatusOptions = [
   { value: VehicleMasterStatus.Active, label: 'Active' },
@@ -84,6 +85,7 @@ export const VehiclesPage: React.FC = () => {
   const getOrFetch = useCacheStore((s) => s.getOrFetch);
   const invalidate = useCacheStore((s) => s.invalidate);
   const toastSuccess = useToastStore((s) => s.success);
+  const toastInfo = useToastStore((s) => s.info);
   const toastError = useToastStore((s) => s.error);
 
   const [categories, setCategories] = useState<VehicleCategoryDto[]>([]);
@@ -514,8 +516,64 @@ export const VehiclesPage: React.FC = () => {
               placeholder: 'e.g. TN01AB1234 or 22BH1234AA',
               formatOnChange: formatVehicleNumberInput,
               validate: validateIndianVehicleNumber,
+              hint: 'Auto-decodes Indian RTO & triggers AI enrichment for matching specs.',
+              onAsyncEffect: async (nextVal, nextForm, isEdit) => {
+                if (isEdit) return;
+                return runVehicleFormAiEnrich({
+                  debounceKey: 'vehicle-form-plate',
+                  triggerField: 'vehicleNumber',
+                  triggerValue: String(nextVal ?? ''),
+                  form: nextForm,
+                  types,
+                  brands,
+                  fuels,
+                  onEnriched: (res, missingHints) => {
+                    if (res.existingVehicleSummary) {
+                      toastInfo(`Already in fleet: ${res.existingVehicleSummary}`);
+                      return;
+                    }
+                    const noteBits = [
+                      res.rtoOffice ? `${res.rtoOffice}${res.rtoState ? `, ${res.rtoState}` : ''}` : res.rtoState,
+                      res.fuelTypeName ? `Fuel: ${res.fuelTypeName}` : null,
+                      missingHints.length > 0 ? `Add ${missingHints.join(', ')} via '+' if needed` : null,
+                    ].filter(Boolean);
+                    if (noteBits.length > 0) {
+                      toastInfo(`AI Plate Lookup: ${noteBits.join(' · ')}`);
+                    }
+                  },
+                });
+              },
             },
-            { name: 'modelName', label: 'Model Name', type: 'text', maxLength: 100, placeholder: 'e.g. 3DX Super / Tipper 2518' },
+            {
+              name: 'modelName',
+              label: 'Model Name',
+              type: 'text',
+              maxLength: 100,
+              placeholder: 'e.g. Swaraj 855 FE, Nexon EV, Super Carry CNG',
+              hint: 'Typing Brand or Model auto-collects Type, Fuel (EV/Petrol+CNG/Diesel) & Top Speed.',
+              onAsyncEffect: async (nextVal, nextForm, isEdit) => {
+                if (isEdit) return;
+                return runVehicleFormAiEnrich({
+                  debounceKey: 'vehicle-form-model',
+                  triggerField: 'modelName',
+                  triggerValue: String(nextVal ?? ''),
+                  form: nextForm,
+                  types,
+                  brands,
+                  fuels,
+                  onEnriched: (res, missingHints) => {
+                    const via = (res.contributingProviders || []).join(' + ');
+                    const summary = [res.brandName, res.modelName, res.fuelTypeName ? `(${res.fuelTypeName})` : null]
+                      .filter(Boolean)
+                      .join(' ');
+                    if (summary) {
+                      const extra = missingHints.length > 0 ? ` · Tip: add ${missingHints.join(', ')} via '+'` : '';
+                      toastInfo(`AI Enriched${via ? ` [${via}]` : ''}: ${summary}${extra}`);
+                    }
+                  },
+                });
+              },
+            },
             {
               name: 'vehicleTypeId',
               label: 'Vehicle Type',

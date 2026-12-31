@@ -29,10 +29,19 @@ import {
   useVoiceInput,
 } from '@/hooks';
 import { aiService } from '@/services/ai.service';
-import { maintenanceTypesService, vehiclesService } from '@/services/modules.service';
+import {
+  fuelTypesService,
+  implementationMastersService,
+  maintenanceTypesService,
+  vehicleBrandsService,
+  vehicleCategoriesService,
+  vehiclesService,
+  vehicleTypesService,
+} from '@/services/modules.service';
 import { useAuthStore, useCacheStore, useToastStore } from '@/store';
 import type {
   AiActionProposalDto,
+  AiAssetEnrichResponseDto,
   AiClarificationOptionDto,
   AiConversationDto,
   AiMessageDto,
@@ -40,8 +49,13 @@ import type {
   AiProviderInfoDto,
   AiRagCitationDto,
   AiUsageSummaryItemDto,
+  FuelTypeDto,
+  ImplementationMasterDto,
   MaintenanceTypeDto,
+  VehicleBrandDto,
+  VehicleCategoryDto,
   VehicleDto,
+  VehicleTypeDto,
 } from '@/types';
 import { extractErrorMessage } from '@/utils';
 import { AiMessageContent } from './AiMessageContent';
@@ -244,16 +258,22 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
   const [saveFeedbackToLocalAi, setSaveFeedbackToLocalAi] = useState<boolean>(true);
   const [submittingFeedback, setSubmittingFeedback] = useState<boolean>(false);
 
-  // Meter photo modal state
+  // Meter photo & progressive AI asset enrichment state
   const [meterModalOpen, setMeterModalOpen] = useState<boolean>(false);
   const [meterKind, setMeterKind] = useState<string>('auto');
   const [meterVehicleHint, setMeterVehicleHint] = useState<string>('');
+  const [enrichmentClue, setEnrichmentClue] = useState<string>('');
+  const [enrichingAsset, setEnrichingAsset] = useState<boolean>(false);
+  const [assetEnrichment, setAssetEnrichment] = useState<AiAssetEnrichResponseDto | null>(null);
   const [analyzingPhoto, setAnalyzingPhoto] = useState<boolean>(false);
+  const [selectedPhotoFiles, setSelectedPhotoFiles] = useState<File[]>([]);
   const [meterAnalysis, setMeterAnalysis] = useState<AiMeterAnalyzeResponseDto | null>(null);
   const [meterFileName, setMeterFileName] = useState<string>('');
   const [attachedMediaId, setAttachedMediaId] = useState<number | null>(null);
+  const [imageSelectionMode, setImageSelectionMode] = useState<'studio' | 'original'>('studio');
+  const [selectedMediaAssetId, setSelectedMediaAssetId] = useState<number | null>(null);
 
-  // Human-editable meter / bill / license review fields (never auto-saved!)
+  // Human-editable meter / bill / license / asset review fields (never auto-saved!)
   const [reviewVehicleId, setReviewVehicleId] = useState<string>('');
   const [reviewReading, setReviewReading] = useState<string>('');
   const [reviewTargetAction, setReviewTargetAction] =
@@ -271,12 +291,31 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
   const [reviewPhoneNo, setReviewPhoneNo] = useState<string>('');
   const [reviewLicenseNo, setReviewLicenseNo] = useState<string>('');
   const [reviewLicenseExpiry, setReviewLicenseExpiry] = useState<string>('');
+  const [reviewVehicleNumber, setReviewVehicleNumber] = useState<string>('');
+  const [reviewPlateColor, setReviewPlateColor] = useState<string>('');
+  const [reviewVehicleCategory, setReviewVehicleCategory] = useState<string>('');
+  const [reviewVehicleType, setReviewVehicleType] = useState<string>('');
+  const [reviewBrandName, setReviewBrandName] = useState<string>('');
+  const [reviewModelName, setReviewModelName] = useState<string>('');
+  const [reviewFuelName, setReviewFuelName] = useState<string>('Diesel');
+  const [reviewTopSpeed, setReviewTopSpeed] = useState<string>('');
+  const [reviewManufacturingYear, setReviewManufacturingYear] = useState<string>('');
+  const [reviewSupportsImplements, setReviewSupportsImplements] = useState<boolean>(false);
+  const [reviewOwnershipType, setReviewOwnershipType] = useState<string>('Own');
+  const [reviewImplementCategory, setReviewImplementCategory] = useState<string>('');
+  const [reviewImplementName, setReviewImplementName] = useState<string>('');
+  const [reviewCompatibleVehicleType, setReviewCompatibleVehicleType] = useState<string>('Tractor');
   const [reviewNotes, setReviewNotes] = useState<string>('');
   const [preparingMeterSave, setPreparingMeterSave] = useState<boolean>(false);
 
   // Reference lookups
   const [vehicles, setVehicles] = useState<VehicleDto[]>([]);
   const [maintenanceTypes, setMaintenanceTypes] = useState<MaintenanceTypeDto[]>([]);
+  const [vehicleCategories, setVehicleCategories] = useState<VehicleCategoryDto[]>([]);
+  const [vehicleTypes, setVehicleTypes] = useState<VehicleTypeDto[]>([]);
+  const [vehicleBrands, setVehicleBrands] = useState<VehicleBrandDto[]>([]);
+  const [fuelTypes, setFuelTypes] = useState<FuelTypeDto[]>([]);
+  const [implementationMasters, setImplementationMasters] = useState<ImplementationMasterDto[]>([]);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -354,12 +393,18 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
   const loadInitial = useCallback(async () => {
     setLoadingConvos(true);
     try {
-      const [provList, convoList, vehRes, maintRes] = await Promise.allSettled([
-        aiService.getProviders(),
-        aiService.listConversations(),
-        vehiclesService.getAll({ pageNumber: 1, pageSize: 100 }),
-        maintenanceTypesService.getAll({ pageNumber: 1, pageSize: 100 }),
-      ]);
+      const [provList, convoList, vehRes, maintRes, vCatRes, vTypeRes, vBrandRes, fuelRes, implMasterRes] =
+        await Promise.allSettled([
+          aiService.getProviders(),
+          aiService.listConversations(),
+          vehiclesService.getAll({ pageNumber: 1, pageSize: 100 }),
+          maintenanceTypesService.getAll({ pageNumber: 1, pageSize: 100 }),
+          vehicleCategoriesService.getAll({ pageNumber: 1, pageSize: 100 }),
+          vehicleTypesService.getAll({ pageNumber: 1, pageSize: 100 }),
+          vehicleBrandsService.getAll({ pageNumber: 1, pageSize: 100 }),
+          fuelTypesService.getAll({ pageNumber: 1, pageSize: 100 }),
+          implementationMastersService.getAll({ pageNumber: 1, pageSize: 100 }),
+        ]);
 
       if (provList.status === 'fulfilled') {
         setProviders(provList.value);
@@ -383,6 +428,11 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
       if (convoList.status === 'fulfilled') setConversations(convoList.value);
       if (vehRes.status === 'fulfilled') setVehicles(vehRes.value.items || []);
       if (maintRes.status === 'fulfilled') setMaintenanceTypes(maintRes.value.items || []);
+      if (vCatRes.status === 'fulfilled') setVehicleCategories(vCatRes.value.items || []);
+      if (vTypeRes.status === 'fulfilled') setVehicleTypes(vTypeRes.value.items || []);
+      if (vBrandRes.status === 'fulfilled') setVehicleBrands(vBrandRes.value.items || []);
+      if (fuelRes.status === 'fulfilled') setFuelTypes(fuelRes.value.items || []);
+      if (implMasterRes.status === 'fulfilled') setImplementationMasters(implMasterRes.value.items || []);
     } catch (err) {
       setChatError(extractErrorMessage(err, 'Failed to initialize TRAMS AI.'));
     } finally {
@@ -578,6 +628,13 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         const invalidateCache = useCacheStore.getState().invalidate;
         invalidateCache('lookup:');
         invalidateCache('reports:');
+        if (
+          proposal.toolName === 'create_vehicle' ||
+          proposal.toolName === 'create_implement' ||
+          proposal.toolName === 'update_vehicle_meter_reading'
+        ) {
+          void loadInitial();
+        }
         setLastExecutionResult({ ok: true, text: outcomeMsg });
         setActiveProposal(null);
         setMessages((prev) => [
@@ -824,29 +881,38 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
     }
   };
 
-  const handlePhotoUpload = async (file: File | undefined) => {
-    if (!file) return;
-    if (file.size > 8 * 1024 * 1024) {
-      toast.error('Please upload an image smaller than 8 MB.');
+  const analyzePhotoFiles = async (uploadFiles: File[]) => {
+    const cleanFiles = uploadFiles.slice(0, 3);
+    if (cleanFiles.length === 0) return;
+
+    const oversized = cleanFiles.find((f) => f.size > 8 * 1024 * 1024);
+    if (oversized) {
+      toast.error(`Please upload images smaller than 8 MB (${oversized.name}).`);
       return;
     }
 
     setAnalyzingPhoto(true);
-    setMeterFileName(file.name);
+    setMeterFileName(cleanFiles.map((f) => f.name).join(', '));
     setMeterAnalysis(null);
 
     try {
       const result = await aiService.analyzeMeterPhoto({
-        file,
+        files: cleanFiles,
         expectedKind: meterKind,
         vehicleHint: meterVehicleHint.trim() || undefined,
         preferredProvider: 'auto',
         language,
         conversationId: activeConversationId,
+        generateStudioImage: true,
       });
 
       setMeterAnalysis(result);
+      setAssetEnrichment(null);
       setAttachedMediaId(result.mediaAssetId);
+      const preferStudio = Boolean(result.studioMediaAssetId || result.studioStorageUrl);
+      setImageSelectionMode(preferStudio ? 'studio' : 'original');
+      setSelectedMediaAssetId(preferStudio ? result.studioMediaAssetId ?? result.mediaAssetId : result.mediaAssetId);
+
       setReviewVehicleId(result.matchedVehicleId ? String(result.matchedVehicleId) : '');
       setReviewReading(
         result.readingValue !== null && result.readingValue !== undefined ? String(result.readingValue) : ''
@@ -867,7 +933,34 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
       setReviewLicenseNo(result.licenseNo || '');
       setReviewLicenseExpiry(result.licenseExpiryDate || '');
 
-      if (result.meterType === 'expense_bill' || (result.billAmount && result.billAmount > 0 && !result.readingValue)) {
+      // Auto-fill Vehicle / Implement onboarding hints
+      setReviewVehicleNumber((result.vehicleHint || meterVehicleHint || '').toUpperCase());
+      setReviewPlateColor(result.plateColor || '');
+      setReviewVehicleCategory(result.vehicleCategoryHint || result.vehicleTypeHint || '');
+      setReviewVehicleType(result.vehicleTypeHint || '');
+      setReviewBrandName(result.brandHint || '');
+      setReviewModelName(result.modelHint || '');
+      setReviewFuelName(result.fuelTypeHint || 'Diesel');
+      setReviewTopSpeed(
+        result.topSpeedHint !== null && result.topSpeedHint !== undefined ? String(result.topSpeedHint) : ''
+      );
+      setReviewManufacturingYear(
+        result.manufacturingYearHint !== null && result.manufacturingYearHint !== undefined
+          ? String(result.manufacturingYearHint)
+          : ''
+      );
+      setReviewSupportsImplements(Boolean(result.supportsImplementsHint));
+      setReviewOwnershipType(result.ownershipTypeHint || 'Own');
+      setReviewImplementCategory(result.implementCategoryHint || '');
+      setReviewImplementName(result.implementNameHint || result.documentTitle || '');
+      setReviewCompatibleVehicleType(result.vehicleTypeHint || 'Tractor');
+
+      const kindLower = (result.detectedAssetKind || result.meterType || '').toLowerCase();
+      if (meterKind === 'vehicle' || kindLower === 'vehicle') {
+        setReviewTargetAction('create_vehicle');
+      } else if (meterKind === 'implement' || kindLower === 'implement') {
+        setReviewTargetAction('create_implement');
+      } else if (result.meterType === 'expense_bill' || (result.billAmount && result.billAmount > 0 && !result.readingValue)) {
         setReviewTargetAction('create_expense');
       } else if (result.meterType === 'driver_license' || result.licenseNo) {
         setReviewTargetAction('create_user');
@@ -876,19 +969,204 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
       }
 
       setReviewNotes(
-        result.billAmount
-          ? `Extracted receipt: ${result.vendorName || 'Vendor'}${result.billNumber ? ` (#${result.billNumber})` : ''} amount ₹${result.billAmount}${result.fuelLiters ? ` · ${result.fuelLiters}L` : ''}`
-          : ''
+        result.assetDescriptionHint
+          ? result.assetDescriptionHint
+          : result.billAmount
+            ? `Extracted receipt: ${result.vendorName || 'Vendor'}${result.billNumber ? ` (#${result.billNumber})` : ''} amount ₹${result.billAmount}${result.fuelLiters ? ` · ${result.fuelLiters}L` : ''}`
+            : ''
       );
-      toast.info('Photo extracted for review. Verify fields before saving.');
+      toast.info(
+        cleanFiles.length > 1
+          ? `Extracted combined details from ${cleanFiles.length} photos + cutout ready. Review before saving.`
+          : 'Photo extracted & studio cutout ready. Verify details before saving.'
+      );
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'Unable to analyze uploaded photo.'));
+      toast.error(extractErrorMessage(err, 'Unable to analyze uploaded photo(s).'));
     } finally {
       setAnalyzingPhoto(false);
     }
   };
 
+  const handleSelectPhotoFiles = (fileList: FileList | null, append = false) => {
+    if (!fileList || fileList.length === 0) return;
+    const incoming = Array.from(fileList);
+    const next = append
+      ? [...selectedPhotoFiles, ...incoming].slice(0, 3)
+      : incoming.slice(0, 3);
+    if ((append ? selectedPhotoFiles.length + incoming.length : incoming.length) > 3) {
+      toast.info('Maximum 3 photos can be analyzed together. Using the first 3 photos.');
+    }
+    setSelectedPhotoFiles(next);
+    void analyzePhotoFiles(next);
+  };
+
+  const handleRemoveSelectedFile = (index: number) => {
+    const next = selectedPhotoFiles.filter((_, idx) => idx !== index);
+    setSelectedPhotoFiles(next);
+    if (next.length === 0) {
+      setMeterAnalysis(null);
+      setAttachedMediaId(null);
+      setSelectedMediaAssetId(null);
+      setMeterFileName('');
+    }
+  };
+
+  const handleEnrichAssetFromClue = async (fromReviewPanel = false) => {
+    const clueText = fromReviewPanel
+      ? [reviewBrandName, reviewModelName, reviewVehicleType, reviewFuelName, reviewVehicleNumber, reviewImplementCategory, reviewImplementName, enrichmentClue]
+          .filter(Boolean)
+          .join(' ')
+      : [enrichmentClue, meterVehicleHint, reviewVehicleNumber].filter(Boolean).join(' ');
+
+    if (!clueText.trim()) {
+      toast.warning('Please enter a Registration Plate, Brand, Model, or Implement clue first.');
+      return;
+    }
+
+    setEnrichingAsset(true);
+    try {
+      const res = await aiService.enrichAssetSpecs({
+        assetKind:
+          meterKind === 'implement' || reviewTargetAction === 'create_implement'
+            ? 'implement'
+            : meterKind === 'vehicle' || reviewTargetAction === 'create_vehicle'
+              ? 'vehicle'
+              : 'auto',
+        query: clueText.trim(),
+        vehicleNumber: (reviewVehicleNumber || meterVehicleHint || '').trim() || undefined,
+        plateColor: reviewPlateColor || undefined,
+        brandName: fromReviewPanel ? reviewBrandName.trim() || undefined : undefined,
+        modelName: fromReviewPanel ? reviewModelName.trim() || undefined : undefined,
+        vehicleCategoryName: fromReviewPanel ? reviewVehicleCategory.trim() || undefined : undefined,
+        vehicleTypeName: fromReviewPanel ? reviewVehicleType.trim() || undefined : undefined,
+        fuelName: fromReviewPanel && reviewPlateColor !== 'Green' ? reviewFuelName.trim() || undefined : undefined,
+        implementCategory: fromReviewPanel ? reviewImplementCategory.trim() || undefined : undefined,
+        implementName: fromReviewPanel ? reviewImplementName.trim() || undefined : undefined,
+        useMultiAi: true,
+      });
+
+      setAssetEnrichment(res);
+      if (res.assetKind === 'implement') {
+        setReviewTargetAction('create_implement');
+        if (res.implementCategory) setReviewImplementCategory((prev) => (fromReviewPanel && prev.trim() ? prev : res.implementCategory!));
+        if (res.implementName) setReviewImplementName((prev) => (fromReviewPanel && prev.trim() ? prev : res.implementName!));
+        if (res.compatibleVehicleType) setReviewCompatibleVehicleType(res.compatibleVehicleType);
+      } else {
+        setReviewTargetAction('create_vehicle');
+        if (res.vehicleNumber) setReviewVehicleNumber((prev) => prev.trim() || res.vehicleNumber!);
+        if (res.plateColor && !reviewPlateColor) setReviewPlateColor(res.plateColor);
+        if (res.vehicleCategoryName) setReviewVehicleCategory((prev) => (fromReviewPanel && prev.trim() ? prev : res.vehicleCategoryName!));
+        if (res.vehicleTypeName) setReviewVehicleType((prev) => (fromReviewPanel && prev.trim() ? prev : res.vehicleTypeName!));
+        if (res.brandName) setReviewBrandName((prev) => (fromReviewPanel && prev.trim() ? prev : res.brandName!));
+        if (res.modelName) setReviewModelName((prev) => (fromReviewPanel && prev.trim() ? prev : res.modelName!));
+        if (res.fuelTypeName) setReviewFuelName((prev) => (res.plateColor === 'Green' ? res.fuelTypeName! : fromReviewPanel && prev.trim() && prev !== 'Diesel' ? prev : res.fuelTypeName!));
+        if (res.recommendedTopSpeed != null) setReviewTopSpeed((prev) => prev.trim() || String(res.recommendedTopSpeed));
+        if (res.manufacturingYearHint != null) setReviewManufacturingYear((prev) => prev.trim() || String(res.manufacturingYearHint));
+        if (res.supportsImplements != null) setReviewSupportsImplements(res.supportsImplements);
+        if (res.ownershipTypeHint) setReviewOwnershipType(res.ownershipTypeHint);
+      }
+      if (res.description) setReviewNotes((prev) => prev.trim() || res.description!);
+
+      const providersTxt = (res.contributingProviders || []).join(' + ');
+      toast.success(
+        `AI enriched details${providersTxt ? ` via ${providersTxt}` : ''}. Review & fill any highlighted fields.`
+      );
+    } catch (err) {
+      toast.error(extractErrorMessage(err, 'Unable to enrich asset specs from AI.'));
+    } finally {
+      setEnrichingAsset(false);
+    }
+  };
+
   const handlePrepareMeterSave = async () => {
+    if (reviewTargetAction === 'create_vehicle') {
+      if (!reviewVehicleNumber.trim()) {
+        toast.warning('Please enter the Vehicle Number (Registration Plate) before creating confirmation.');
+        return;
+      }
+      if (!reviewVehicleType.trim() || !reviewBrandName.trim()) {
+        toast.warning('Please fill in Vehicle Type and Brand before creating confirmation.');
+        return;
+      }
+      const parsedReadingVal = reviewReading.trim() ? Number(reviewReading) : undefined;
+      if (parsedReadingVal !== undefined && (!Number.isFinite(parsedReadingVal) || parsedReadingVal < 0)) {
+        toast.warning('Please enter a valid non-negative meter reading.');
+        return;
+      }
+      const parsedYear = reviewManufacturingYear.trim() ? Number(reviewManufacturingYear) : undefined;
+      const parsedSpeed = reviewTopSpeed.trim() ? Number(reviewTopSpeed) : undefined;
+      if (parsedSpeed !== undefined && (!Number.isFinite(parsedSpeed) || parsedSpeed < 0 || parsedSpeed > 400)) {
+        toast.warning('Please enter a valid top speed (0–400 km/h).');
+        return;
+      }
+      setPreparingMeterSave(true);
+      try {
+        const proposal = (await aiService.prepareMeterSave({
+          conversationId: activeConversationId,
+          mediaAssetId: meterAnalysis?.mediaAssetId ?? attachedMediaId,
+          selectedMediaAssetId: selectedMediaAssetId ?? undefined,
+          imageSelectionMode,
+          targetAction: 'create_vehicle',
+          vehicleNumber: reviewVehicleNumber.trim().toUpperCase(),
+          vehicleCategoryName: reviewVehicleCategory.trim() || undefined,
+          vehicleTypeName: reviewVehicleType.trim(),
+          brandName: reviewBrandName.trim(),
+          modelName: reviewModelName.trim() || undefined,
+          fuelName: reviewFuelName.trim() || 'Diesel',
+          readingValue: parsedReadingVal,
+          topSpeed: parsedSpeed,
+          manufacturingYear: parsedYear && Number.isFinite(parsedYear) ? Math.round(parsedYear) : undefined,
+          supportsImplements: reviewSupportsImplements,
+          ownershipType: reviewOwnershipType || 'Own',
+          notes: reviewNotes.trim() || undefined,
+        })) as AiActionProposalDto;
+        setActiveProposal(proposal);
+        setActiveConversationId(proposal.conversationId);
+        setLastExecutionResult(null);
+        setMeterModalOpen(false);
+        toast.success('New Vehicle confirmation card ready. Review details & photo, then confirm.');
+        return;
+      } catch (err) {
+        toast.error(extractErrorMessage(err, 'Unable to prepare new vehicle preview.'));
+      } finally {
+        setPreparingMeterSave(false);
+      }
+      return;
+    }
+
+    if (reviewTargetAction === 'create_implement') {
+      if (!reviewImplementCategory.trim() || !reviewImplementName.trim()) {
+        toast.warning('Please enter the Implement Category and Implement Name.');
+        return;
+      }
+      setPreparingMeterSave(true);
+      try {
+        const proposal = (await aiService.prepareMeterSave({
+          conversationId: activeConversationId,
+          mediaAssetId: meterAnalysis?.mediaAssetId ?? attachedMediaId,
+          selectedMediaAssetId: selectedMediaAssetId ?? undefined,
+          imageSelectionMode,
+          targetAction: 'create_implement',
+          implementCategory: reviewImplementCategory.trim(),
+          implementName: reviewImplementName.trim(),
+          compatibleVehicleType: reviewCompatibleVehicleType.trim() || 'Tractor',
+          ownershipType: reviewOwnershipType || 'Own',
+          notes: reviewNotes.trim() || undefined,
+        })) as AiActionProposalDto;
+        setActiveProposal(proposal);
+        setActiveConversationId(proposal.conversationId);
+        setLastExecutionResult(null);
+        setMeterModalOpen(false);
+        toast.success('New Implement confirmation card ready. Review details & photo, then confirm.');
+        return;
+      } catch (err) {
+        toast.error(extractErrorMessage(err, 'Unable to prepare new implement preview.'));
+      } finally {
+        setPreparingMeterSave(false);
+      }
+      return;
+    }
+
     if (reviewTargetAction === 'create_expense') {
       const parsedAmt = Number(reviewAmount);
       if (!reviewTitle.trim() || !Number.isFinite(parsedAmt) || parsedAmt < 0.01) {
@@ -1302,11 +1580,11 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
               <button
                 type="button"
                 onClick={() => setMeterModalOpen(true)}
-                title={t('Meter / Bill')}
+                title={t('Upload 1–3 Vehicle, Implement, Meter or Bill Photos')}
                 className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl border border-line bg-canvas hover:bg-subtle text-[11px] font-semibold text-heading transition-colors"
               >
                 <Camera className="w-3.5 h-3.5 text-accent-text" />
-                {!compact && <span className="hidden sm:inline">{t('Meter / Bill')}</span>}
+                {!compact && <span className="hidden sm:inline">{t('Photo OCR / Asset')}</span>}
               </button>
             </>
           )}
@@ -1773,7 +2051,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                     type="button"
                     onClick={() => setMeterModalOpen(true)}
                     disabled={analyzingPhoto}
-                    title={t('Upload meter / gauge / receipt photo')}
+                    title={t('Upload 1–3 Vehicle, Implement, Meter, Gauge or Receipt Photos')}
                     className="w-8 h-8 sm:w-9 sm:h-9 rounded-full hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading shrink-0 transition-colors"
                   >
                     <Camera className="w-4 h-4" />
@@ -1902,7 +2180,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         voiceError={liveVoiceError || chatError}
       />
 
-      {/* Meter & Receipt Photo Modal */}
+      {/* Multi-Photo Vehicle / Implement / Meter & Receipt Modal */}
       <AiMeterPhotoModal
         isOpen={meterModalOpen}
         onClose={() => setMeterModalOpen(false)}
@@ -1910,12 +2188,29 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         onChangeMeterKind={setMeterKind}
         meterVehicleHint={meterVehicleHint}
         onChangeVehicleHint={setMeterVehicleHint}
+        enrichmentClue={enrichmentClue}
+        onChangeEnrichmentClue={setEnrichmentClue}
+        enrichingAsset={enrichingAsset}
+        onEnrichFromClue={(fromPanel) => void handleEnrichAssetFromClue(fromPanel)}
+        assetEnrichment={assetEnrichment}
         analyzingPhoto={analyzingPhoto}
-        onUploadFile={(file) => void handlePhotoUpload(file)}
+        selectedFiles={selectedPhotoFiles}
+        onSelectFiles={handleSelectPhotoFiles}
+        onRemoveSelectedFile={handleRemoveSelectedFile}
+        onReanalyze={() => void analyzePhotoFiles(selectedPhotoFiles)}
         meterAnalysis={meterAnalysis}
         meterFileName={meterFileName}
+        imageSelectionMode={imageSelectionMode}
+        onChangeImageSelectionMode={setImageSelectionMode}
+        selectedMediaAssetId={selectedMediaAssetId}
+        onChangeSelectedMediaAssetId={setSelectedMediaAssetId}
         vehicles={vehicles}
         maintenanceTypes={maintenanceTypes}
+        vehicleCategories={vehicleCategories}
+        vehicleTypes={vehicleTypes}
+        vehicleBrands={vehicleBrands}
+        fuelTypes={fuelTypes}
+        implementationMasters={implementationMasters}
         reviewTargetAction={reviewTargetAction}
         onChangeTargetAction={setReviewTargetAction}
         reviewVehicleId={reviewVehicleId}
@@ -1948,20 +2243,54 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         onChangeLicenseNo={setReviewLicenseNo}
         reviewLicenseExpiry={reviewLicenseExpiry}
         onChangeLicenseExpiry={setReviewLicenseExpiry}
+        reviewVehicleNumber={reviewVehicleNumber}
+        onChangeVehicleNumber={setReviewVehicleNumber}
+        reviewPlateColor={reviewPlateColor}
+        onChangePlateColor={setReviewPlateColor}
+        reviewVehicleCategory={reviewVehicleCategory}
+        onChangeVehicleCategory={setReviewVehicleCategory}
+        reviewVehicleType={reviewVehicleType}
+        onChangeVehicleType={setReviewVehicleType}
+        reviewBrandName={reviewBrandName}
+        onChangeBrandName={setReviewBrandName}
+        reviewModelName={reviewModelName}
+        onChangeModelName={setReviewModelName}
+        reviewFuelName={reviewFuelName}
+        onChangeFuelName={setReviewFuelName}
+        reviewTopSpeed={reviewTopSpeed}
+        onChangeTopSpeed={setReviewTopSpeed}
+        reviewManufacturingYear={reviewManufacturingYear}
+        onChangeManufacturingYear={setReviewManufacturingYear}
+        reviewSupportsImplements={reviewSupportsImplements}
+        onChangeSupportsImplements={setReviewSupportsImplements}
+        reviewOwnershipType={reviewOwnershipType}
+        onChangeOwnershipType={setReviewOwnershipType}
+        reviewImplementCategory={reviewImplementCategory}
+        onChangeImplementCategory={setReviewImplementCategory}
+        reviewImplementName={reviewImplementName}
+        onChangeImplementName={setReviewImplementName}
+        reviewCompatibleVehicleType={reviewCompatibleVehicleType}
+        onChangeCompatibleVehicleType={setReviewCompatibleVehicleType}
         reviewNotes={reviewNotes}
         onChangeNotes={setReviewNotes}
         preparingMeterSave={preparingMeterSave}
         onPrepareSave={() => void handlePrepareMeterSave()}
         onAttachToChat={() => {
-          if (!meterAnalysis) return;
-          setAttachedMediaId(meterAnalysis.mediaAssetId);
+          if (meterAnalysis) {
+            const targetId = selectedMediaAssetId ?? meterAnalysis.mediaAssetId;
+            setAttachedMediaId(targetId);
+          }
           const summaryTxt =
-            meterAnalysis.meterType === 'expense_bill' || meterAnalysis.billAmount
-              ? `Expense Bill: ${reviewTitle || meterAnalysis.documentTitle || 'Receipt'} ₹${reviewAmount || meterAnalysis.billAmount || ''}${meterAnalysis.vendorName ? ` (${meterAnalysis.vendorName})` : ''}`
-              : meterAnalysis.meterType === 'driver_license' || meterAnalysis.licenseNo
-                ? `Driver License: ${reviewDriverName || meterAnalysis.driverName || ''} ${reviewLicenseNo || meterAnalysis.licenseNo || ''}`
-                : `${meterAnalysis.meterType}: ${reviewReading || meterAnalysis.readingValue || ''} ${meterAnalysis.unit || ''}`;
-          setInputText((prev) => (prev.trim() ? prev : `Please inspect uploaded photo (${summaryTxt})`));
+            reviewTargetAction === 'create_vehicle' || meterAnalysis?.detectedAssetKind === 'vehicle'
+              ? `New Vehicle: ${[reviewBrandName, reviewModelName, reviewVehicleType, reviewFuelName, reviewVehicleNumber].filter(Boolean).join(' ')}`
+              : reviewTargetAction === 'create_implement' || meterAnalysis?.detectedAssetKind === 'implement'
+                ? `New Implement: ${[reviewImplementCategory, reviewImplementName].filter(Boolean).join(' — ')}`
+                : meterAnalysis?.meterType === 'expense_bill' || meterAnalysis?.billAmount
+                  ? `Expense Bill: ${reviewTitle || meterAnalysis?.documentTitle || 'Receipt'} ₹${reviewAmount || meterAnalysis?.billAmount || ''}${meterAnalysis?.vendorName ? ` (${meterAnalysis.vendorName})` : ''}`
+                  : meterAnalysis?.meterType === 'driver_license' || meterAnalysis?.licenseNo
+                    ? `Driver License: ${reviewDriverName || meterAnalysis?.driverName || ''} ${reviewLicenseNo || meterAnalysis?.licenseNo || ''}`
+                    : `${meterAnalysis?.meterType || 'asset'}: ${reviewReading || meterAnalysis?.readingValue || ''} ${meterAnalysis?.unit || ''}`;
+          setInputText((prev) => (prev.trim() ? prev : `Check details & onboard (${summaryTxt})`));
           setMeterModalOpen(false);
         }}
       />

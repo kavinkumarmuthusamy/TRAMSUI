@@ -1238,10 +1238,25 @@ export interface AiMessageDto {
   createdAt: string;
 }
 
+export interface AiAnalyzedImagePreviewDto {
+  index: number;
+  mediaAssetId: number;
+  storageUrl: string;
+  fileName: string;
+  isPrimary: boolean;
+  note?: string | null;
+}
+
 export interface AiMeterAnalyzeResponseDto {
   mediaAssetId: number;
   storageUrl: string;
+  studioStorageUrl?: string | null;
+  studioMediaAssetId?: number | null;
+  originalStorageUrl?: string | null;
+  primaryImageIndex?: number;
+  imagePreviews?: AiAnalyzedImagePreviewDto[];
   meterType: string;
+  detectedAssetKind?: string | null;
   documentTitle?: string | null;
   readingValue?: number | null;
   unit?: string | null;
@@ -1266,6 +1281,28 @@ export interface AiMeterAnalyzeResponseDto {
   licenseNo?: string | null;
   licenseExpiryDate?: string | null;
   lineItems?: string[];
+  vehicleCategoryHint?: string | null;
+  vehicleTypeHint?: string | null;
+  brandHint?: string | null;
+  modelHint?: string | null;
+  fuelTypeHint?: string | null;
+  plateColor?: string | null;
+  rtoState?: string | null;
+  rtoOffice?: string | null;
+  plateSeriesType?: string | null;
+  fuelSignals?: string[];
+  topSpeedHint?: number | null;
+  typicalPowerOrCapacity?: string | null;
+  serviceIntervalHint?: string | null;
+  contributingProviders?: string[];
+  supportsImplementsHint?: boolean | null;
+  ownershipTypeHint?: string | null;
+  manufacturingYearHint?: number | null;
+  implementCategoryHint?: string | null;
+  implementNameHint?: string | null;
+  assetDescriptionHint?: string | null;
+  missingFields?: string[];
+  perImageNotes?: string[];
   detectedText: string;
   warnings: string[];
   injectionDetected: boolean;
@@ -1273,6 +1310,60 @@ export interface AiMeterAnalyzeResponseDto {
   fallbackNotice?: string | null;
   providerKey?: string | null;
   modelName?: string | null;
+}
+
+export interface AiAssetEnrichRequestDto {
+  assetKind?: 'auto' | 'vehicle' | 'implement';
+  query?: string | null;
+  vehicleNumber?: string | null;
+  plateColor?: string | null;
+  brandName?: string | null;
+  modelName?: string | null;
+  vehicleCategoryName?: string | null;
+  vehicleTypeName?: string | null;
+  fuelName?: string | null;
+  implementCategory?: string | null;
+  implementName?: string | null;
+  preferredProvider?: string | null;
+  useMultiAi?: boolean;
+}
+
+export interface AiAssetEnrichResponseDto {
+  assetKind: 'vehicle' | 'implement' | 'unknown';
+  vehicleNumber?: string | null;
+  rtoState?: string | null;
+  rtoOffice?: string | null;
+  plateColor?: string | null;
+  plateSeriesType?: string | null;
+  brandName?: string | null;
+  matchedVehicleBrandId?: number | null;
+  modelName?: string | null;
+  vehicleCategoryName?: string | null;
+  matchedVehicleCategoryId?: number | null;
+  vehicleTypeName?: string | null;
+  matchedVehicleTypeId?: number | null;
+  fuelTypeName?: string | null;
+  matchedFuelTypeId?: number | null;
+  fuelSignals?: string[];
+  supportsImplements?: boolean | null;
+  recommendedTopSpeed?: number | null;
+  manufacturingYearHint?: number | null;
+  ownershipTypeHint?: string | null;
+  typicalPowerOrCapacity?: string | null;
+  serviceIntervalHint?: string | null;
+  implementCategory?: string | null;
+  matchedImplementationMasterId?: number | null;
+  implementName?: string | null;
+  compatibleVehicleType?: string | null;
+  description?: string | null;
+  confidence: number;
+  contributingProviders?: string[];
+  consensusNotes?: string[];
+  missingFields?: string[];
+  suggestedPrompts?: string[];
+  existingVehicleId?: number | null;
+  existingVehicleSummary?: string | null;
+  fallbackNotice?: string | null;
 }
 
 export interface AiFeedbackDto {
