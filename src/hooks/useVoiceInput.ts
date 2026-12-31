@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePreferencesStore } from '../store/preferencesStore';
+import {
+  cleanVoiceTranscript,
+  pickBestSpeechAlternative,
+  type SpeechAlternativeLike,
+} from '../utils/voiceTranscriptCleaner';
 
 interface BrowserSpeechRecognition extends EventTarget {
   lang: string;
@@ -19,7 +24,9 @@ interface SpeechRecognitionResultEvent {
     length: number;
     [index: number]: {
       isFinal: boolean;
-      0: { transcript: string };
+      length?: number;
+      [altIndex: number]: SpeechAlternativeLike;
+      0: SpeechAlternativeLike;
     };
   };
 }
@@ -124,10 +131,10 @@ export function useVoiceInput({
 
     setError(null);
     const recognition = new Ctor();
-    recognition.lang = langOverride || resolvedSpeechLang();
+    recognition.lang = langOverride && langOverride !== 'auto' ? langOverride : resolvedSpeechLang() || 'en-IN';
     recognition.continuous = false;
     recognition.interimResults = interimResults;
-    recognition.maxAlternatives = 1;
+    recognition.maxAlternatives = 5;
 
     recognition.onresult = (event) => {
       if (recognitionRef.current !== recognition) return;
@@ -135,11 +142,15 @@ export function useVoiceInput({
       const liveSegments: string[] = [];
       for (let i = 0; i < event.results.length; i += 1) {
         const res = event.results[i];
-        const text = res?.[0]?.transcript || '';
+        const text =
+          res && typeof res.length === 'number' && res.length > 1
+            ? pickBestSpeechAlternative(res as unknown as ArrayLike<SpeechAlternativeLike>)
+            : res?.[0]?.transcript || '';
         if (text) {
-          liveSegments.push(text);
+          const polished = res.isFinal ? cleanVoiceTranscript(text) : text;
+          liveSegments.push(polished);
           if (res.isFinal) {
-            finalSegments.push(text);
+            finalSegments.push(polished);
           }
         }
       }
@@ -151,9 +162,9 @@ export function useVoiceInput({
 
       const finalText = finalSegments.join(' ').trim();
       if (finalText) {
-        onResultRef.current(finalText);
+        onResultRef.current(cleanVoiceTranscript(finalText));
       } else if (!interimResults && liveText) {
-        onResultRef.current(liveText);
+        onResultRef.current(cleanVoiceTranscript(liveText));
       }
     };
 
@@ -164,8 +175,10 @@ export function useVoiceInput({
       } else if (evt.error === 'audio-capture') {
         setError('No working microphone was detected on this device.');
       } else if (evt.error === 'network') {
-        setError('Browser speech recognition service failed to connect. Check internet connection or use Chrome/Edge.');
-      } else if (evt.error !== 'no-speech' && evt.error !== 'aborted') {
+        setError('Speech service could not connect. Check internet connection or use Chrome/Edge.');
+      } else if (evt.error === 'no-speech') {
+        setError('No speech heard — tap the mic and speak clearly closer to the microphone.');
+      } else if (evt.error !== 'aborted') {
         setError(`Mic error: ${evt.error}`);
       }
       setIsListening(false);
