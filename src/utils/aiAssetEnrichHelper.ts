@@ -88,7 +88,7 @@ export async function runVehicleFormAiEnrich(params: {
 }): Promise<((curr: Record<string, unknown>) => Record<string, unknown>) | undefined> {
   const { debounceKey, triggerField, triggerValue, form, types, brands, fuels, onEnriched } = params;
   const clean = (triggerValue || '').trim();
-  if (triggerField === 'vehicleNumber' && clean.replace(/[^A-Za-z0-9]/g, '').length < 6) return undefined;
+  if (triggerField === 'vehicleNumber' && clean.replace(/[^A-Za-z0-9]/g, '').length < 2) return undefined;
   if (triggerField === 'modelName' && clean.length < 3) return undefined;
 
   const shouldProceed = await waitDebouncedKey(debounceKey, 500);

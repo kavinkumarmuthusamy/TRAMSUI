@@ -435,7 +435,7 @@ export const ImplementsPage: React.FC = () => {
               label: 'Display Name',
               type: 'text',
               maxLength: 150,
-              placeholder: 'e.g. 5 Tyne Kalappai, SV Gear Drive Rotavator',
+              placeholder: 'e.g. Heavy Plough Unit, Loader Bucket, Rail Wagon',
               hint: 'AI auto-matches Implementation Master & spec notes when typing.',
               onAsyncEffect: async (nextVal, _nextForm, isEdit) => {
                 if (isEdit) return;

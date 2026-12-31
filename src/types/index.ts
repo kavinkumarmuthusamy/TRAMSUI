@@ -1253,6 +1253,8 @@ export interface AiMeterAnalyzeResponseDto {
   studioStorageUrl?: string | null;
   studioMediaAssetId?: number | null;
   originalStorageUrl?: string | null;
+  catalogImageUrl?: string | null;
+  catalogImageCandidates?: string[];
   primaryImageIndex?: number;
   imagePreviews?: AiAnalyzedImagePreviewDto[];
   meterType: string;
@@ -1361,6 +1363,10 @@ export interface AiAssetEnrichResponseDto {
   consensusNotes?: string[];
   missingFields?: string[];
   suggestedPrompts?: string[];
+  catalogImageUrl?: string | null;
+  catalogImageCandidates?: string[];
+  vinDecoded?: Record<string, string> | null;
+  knowledgeSummary?: string | null;
   existingVehicleId?: number | null;
   existingVehicleSummary?: string | null;
   fallbackNotice?: string | null;
@@ -1440,4 +1446,36 @@ export interface AiKeepAliveStatusDto {
 export interface AiTrainingExampleCreateDto {
   promptExample: string;
   guidanceRule: string;
+}
+
+export interface AiOpenDataSourceItemDto {
+  source_id: string;
+  name: string;
+  category: string;
+  auth: string;
+  benefit: string;
+  example_prompt: string;
+}
+
+export interface AiOpenDataLookupRequestDto {
+  kind: 'weather' | 'route' | 'pincode' | 'vin' | 'models' | 'wiki' | 'currency' | 'holidays';
+  query?: string;
+  origin?: string;
+  destination?: string;
+  mileage_kmpl?: number;
+  fuel_price_inr?: number;
+  amount?: number;
+  from_currency?: string;
+  to_currency?: string;
+  year?: number;
+  country_code?: string;
+}
+
+export interface AiOpenDataLookupResponseDto {
+  found: boolean;
+  source_id: string;
+  source_name: string;
+  title: string;
+  data: Record<string, unknown>;
+  message?: string | null;
 }

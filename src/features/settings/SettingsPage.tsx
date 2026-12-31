@@ -444,13 +444,13 @@ export const SettingsPage: React.FC = () => {
             { key: 'st', header: 'Status', render: (r) => <Badge translate color={r.isActive ? 'green' : 'red'}>{r.isActive ? 'Active' : 'Inactive'}</Badge> },
           ]}
           fields={[
-            { name: 'name', label: 'Full Name', type: 'text', required: true, maxLength: 150, placeholder: 'e.g. Ravi Kumar' },
-            { name: 'email', label: 'Email', type: 'email', required: true, maxLength: 150, placeholder: 'e.g. ravi@company.com' },
-            { name: 'phoneNo', label: 'Phone Number', type: 'tel', required: true, maxLength: 10, placeholder: 'e.g. 9876543210' },
-            { name: 'alternatePhoneNo', label: 'Alternate Phone', type: 'tel', maxLength: 10, placeholder: 'e.g. 9876543210' },
+            { name: 'name', label: 'Full Name', type: 'text', required: true, maxLength: 150, placeholder: 'e.g. Jordan Lee' },
+            { name: 'email', label: 'Email', type: 'email', required: true, maxLength: 150, placeholder: 'e.g. staff@example.com' },
+            { name: 'phoneNo', label: 'Phone Number', type: 'tel', required: true, maxLength: 10, placeholder: 'e.g. 9000000001' },
+            { name: 'alternatePhoneNo', label: 'Alternate Phone', type: 'tel', maxLength: 10, placeholder: 'Optional 10-digit mobile' },
             { name: 'password', label: 'Password', type: 'password', required: true, hideOnEdit: true, minLength: 8, placeholder: 'Min 8 characters' },
             { name: 'newPassword', label: 'New Password (optional)', type: 'password', hideOnCreate: true, minLength: 8, placeholder: 'Min 8 chars (leave blank to keep)' },
-            { name: 'address', label: 'Address', type: 'text', fullWidth: true, maxLength: 255, placeholder: 'e.g. 12 Gandhi Road, Chennai' },
+            { name: 'address', label: 'Address', type: 'text', fullWidth: true, maxLength: 255, placeholder: 'e.g. 100 Main Street, Sector 4' },
             {
               name: 'roleIds',
               label: 'Roles',

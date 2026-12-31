@@ -302,19 +302,24 @@ export function formatUpperCodeInput(raw: string, allowSpaces = true): string {
 }
 
 export function formatVehicleNumberInput(raw: string): string {
-  return formatUpperCodeInput(raw, true);
+  return raw.toUpperCase().replace(/[^A-Z0-9\s\-/.]/g, '');
 }
 
 const STANDARD_INDIAN_RC_REGEX = /^[A-Z]{2}[\s-]?\d{1,2}(?:[\s-]?[A-Z]{1,3})?[\s-]?\d{1,4}$/;
 const BHARAT_BH_RC_REGEX = /^\d{2}[\s-]?BH[\s-]?\d{4}[\s-]?[A-HJ-NP-Z]{1,2}$/;
+const CUSTOM_ASSET_CODE_REGEX = /^[A-Z0-9][A-Z0-9\s\-/.]{0,48}[A-Z0-9]$/;
 
 export function validateIndianVehicleNumber(value: unknown): string | null {
   if (value === undefined || value === null || String(value).trim() === '') return null;
-  const normalized = String(value).trim().toUpperCase();
-  if (!STANDARD_INDIAN_RC_REGEX.test(normalized) && !BHARAT_BH_RC_REGEX.test(normalized)) {
-    return 'Enter a valid Indian RC number (e.g. TN01AB1234, TN-01-AB-1234, or 22BH1234AA).';
+  const normalized = String(value).trim().replace(/\s+/g, ' ').toUpperCase();
+  if (STANDARD_INDIAN_RC_REGEX.test(normalized) || BHARAT_BH_RC_REGEX.test(normalized)) {
+    return null;
   }
-  return null;
+  const compactAlnum = normalized.replace(/[^A-Z0-9]/g, '');
+  if (compactAlnum.length >= 2 && normalized.length <= 50 && CUSTOM_ASSET_CODE_REGEX.test(normalized)) {
+    return null;
+  }
+  return 'Enter a vehicle RC plate or custom fleet/train name or number (2–50 letters/digits, e.g. AB12CD3456 or Express 12674).';
 }
 
 export function formatDigitsInput(raw: string, maxDigits?: number): string {

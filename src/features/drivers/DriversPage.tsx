@@ -270,7 +270,7 @@ export const DriversPage: React.FC = () => {
             maxLength: 50,
             minLength: 6,
             autoCapitalize: 'characters',
-            placeholder: 'e.g. TN01 20200012345',
+            placeholder: 'e.g. DL01 20220001234',
             formatOnChange: (v) => formatUpperCodeInput(v, true),
             validate: validateLicenseNo,
           },

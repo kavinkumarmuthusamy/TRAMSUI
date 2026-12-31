@@ -16,6 +16,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { CarLoader } from '@/components/CarLoader';
+import { SampleTextField } from '@/components/ui';
 import { ROUTES } from '@/constants';
 import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
@@ -268,13 +269,13 @@ export const RegisterPage: React.FC = () => {
               <label htmlFor="reg-business-name" className="block text-[12px] font-bold text-heading">
                 {t('Business Name')} <span className="text-danger">*</span>
               </label>
-              <input
+              <SampleTextField
                 id="reg-business-name"
                 required
                 maxLength={150}
                 value={form.businessName}
                 onChange={(e) => setForm({ ...form, businessName: e.target.value })}
-                placeholder="Sri Murugan Tractor Works"
+                placeholder="e.g. Sample Logistics Co."
                 className={TRAMS_AUTH_COMPACT_INPUT_CLASS}
               />
             </div>
@@ -283,14 +284,14 @@ export const RegisterPage: React.FC = () => {
               <label htmlFor="reg-company-email" className="block text-[12px] font-bold text-heading">
                 {t('Company Email')} <span className="text-danger">*</span>
               </label>
-              <input
+              <SampleTextField
                 id="reg-company-email"
                 type="email"
                 required
                 maxLength={150}
                 value={form.companyEmail}
                 onChange={(e) => setForm({ ...form, companyEmail: e.target.value })}
-                placeholder="info@company.com"
+                placeholder="e.g. contact@example.com"
                 className={TRAMS_AUTH_COMPACT_INPUT_CLASS}
               />
             </div>
@@ -299,7 +300,7 @@ export const RegisterPage: React.FC = () => {
               <label htmlFor="reg-company-phone" className="block text-[12px] font-bold text-heading">
                 {t('Company Phone')} <span className="text-danger">*</span>
               </label>
-              <input
+              <SampleTextField
                 id="reg-company-phone"
                 type="tel"
                 inputMode="numeric"
@@ -309,7 +310,7 @@ export const RegisterPage: React.FC = () => {
                 onChange={(e) =>
                   setForm({ ...form, companyPhoneNo: formatIndianMobileInput(e.target.value) })
                 }
-                placeholder="e.g. 9876543210"
+                placeholder="e.g. 9000000001"
                 className={TRAMS_AUTH_COMPACT_INPUT_CLASS}
               />
             </div>
@@ -318,12 +319,12 @@ export const RegisterPage: React.FC = () => {
               <label htmlFor="reg-address" className="block text-[12px] font-bold text-heading">
                 {t('Address')}
               </label>
-              <input
+              <SampleTextField
                 id="reg-address"
                 maxLength={255}
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
-                placeholder="City / HQ address"
+                placeholder="e.g. 100 Main Street"
                 className={TRAMS_AUTH_COMPACT_INPUT_CLASS}
               />
             </div>
@@ -332,13 +333,13 @@ export const RegisterPage: React.FC = () => {
               <label htmlFor="reg-owner-name" className="block text-[12px] font-bold text-heading">
                 {t('Owner Full Name')} <span className="text-danger">*</span>
               </label>
-              <input
+              <SampleTextField
                 id="reg-owner-name"
                 required
                 maxLength={150}
                 value={form.ownerName}
                 onChange={(e) => setForm({ ...form, ownerName: e.target.value })}
-                placeholder="Kavin Kumar"
+                placeholder="e.g. Alex Carter"
                 className={TRAMS_AUTH_COMPACT_INPUT_CLASS}
               />
             </div>
@@ -347,14 +348,14 @@ export const RegisterPage: React.FC = () => {
               <label htmlFor="reg-owner-email" className="block text-[12px] font-bold text-heading">
                 {t('Owner Email (Login ID)')} <span className="text-danger">*</span>
               </label>
-              <input
+              <SampleTextField
                 id="reg-owner-email"
                 type="email"
                 required
                 maxLength={150}
                 value={form.ownerEmail}
                 onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })}
-                placeholder="owner@company.com"
+                placeholder="e.g. owner@example.com"
                 className={TRAMS_AUTH_COMPACT_INPUT_CLASS}
               />
             </div>
@@ -363,7 +364,7 @@ export const RegisterPage: React.FC = () => {
               <label htmlFor="reg-owner-phone" className="block text-[12px] font-bold text-heading">
                 {t('Owner Phone')} <span className="text-danger">*</span>
               </label>
-              <input
+              <SampleTextField
                 id="reg-owner-phone"
                 type="tel"
                 inputMode="numeric"
@@ -373,7 +374,7 @@ export const RegisterPage: React.FC = () => {
                 onChange={(e) =>
                   setForm({ ...form, ownerPhoneNo: formatIndianMobileInput(e.target.value) })
                 }
-                placeholder="e.g. 9876543210"
+                placeholder="e.g. 9000000002"
                 className={TRAMS_AUTH_COMPACT_INPUT_CLASS}
               />
             </div>
@@ -542,7 +543,7 @@ export const RegisterPage: React.FC = () => {
                 required
                 value={form.ownerEmail}
                 onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })}
-                placeholder="owner@company.com"
+                placeholder="e.g. owner@example.com"
                 className={TRAMS_AUTH_INPUT_CLASS}
               />
             </div>

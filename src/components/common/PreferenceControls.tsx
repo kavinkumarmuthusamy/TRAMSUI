@@ -360,7 +360,7 @@ export const PreferenceControls: React.FC<PreferenceControlsProps> = ({
           type="text"
           required
           maxLength={150}
-          placeholder="e.g. Sri Murugan Transport"
+          placeholder="e.g. Sample Logistics Co."
           value={orgBusinessName}
           onChange={(e) => setOrgBusinessName(e.target.value)}
         />
@@ -369,7 +369,7 @@ export const PreferenceControls: React.FC<PreferenceControlsProps> = ({
           label="Company Email"
           type="email"
           maxLength={150}
-          placeholder="e.g. info@murugan.com"
+          placeholder="e.g. contact@example.com"
           value={orgCompanyEmail}
           onChange={(e) => setOrgCompanyEmail(e.target.value)}
         />
@@ -379,7 +379,7 @@ export const PreferenceControls: React.FC<PreferenceControlsProps> = ({
           type="tel"
           inputMode="numeric"
           maxLength={10}
-          placeholder="e.g. 9876543210"
+          placeholder="e.g. 9000000001"
           value={orgCompanyPhone}
           onChange={(e) => setOrgCompanyPhone(formatIndianMobileInput(e.target.value))}
         />

@@ -1,7 +1,9 @@
 import React, { type InputHTMLAttributes, forwardRef, useId, useRef, useState } from 'react';
 import { Eye, EyeOff, Mic, MicOff } from 'lucide-react';
+import { usePlaceholderSample } from '@/hooks/usePlaceholderSample';
 import { useTranslation } from '@/hooks/useTranslation';
 import { applyVoiceTranscriptToElement, useVoiceInput } from '@/hooks/useVoiceInput';
+import { SampleTryButton } from './SampleTryButton';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -13,6 +15,8 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   enableVoice?: boolean;
   voiceLang?: string;
   maskable?: boolean;
+  sampleValue?: string | string[];
+  enableSampleFill?: boolean;
 }
 
 const NON_VOICE_INPUT_TYPES = new Set([
@@ -44,6 +48,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       enableVoice = true,
       voiceLang,
       maskable = false,
+      sampleValue,
+      enableSampleFill = true,
       className = '',
       id,
       type = 'text',
@@ -53,6 +59,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       required,
       style,
       autoComplete,
+      value,
+      defaultValue,
+      onChange,
+      onFocus,
+      onBlur,
+      onKeyDown,
       ...props
     },
     ref
@@ -62,7 +74,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     const fieldId = id ?? autoId;
     const localRef = useRef<HTMLInputElement | null>(null);
     const [showPassword, setShowPassword] = useState(false);
+
     const isPassword = type === 'password';
+    const isSecretField =
+      isPassword ||
+      maskable ||
+      Boolean(autoComplete && autoComplete.toLowerCase().includes('password'));
     const showVisibilityToggle = (isPassword || maskable) && !rightIcon && !disabled;
     const isMaskedWithCss = maskable && !isPassword && !showPassword;
     const resolvedType = isPassword && showPassword ? 'text' : type;
@@ -74,6 +91,17 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       : showPassword
         ? 'Hide value'
         : 'Show value';
+
+    const sample = usePlaceholderSample({
+      placeholder,
+      sampleValue,
+      value,
+      defaultValue,
+      inputType: type,
+      disabled,
+      readOnly,
+      enabled: enableSampleFill && !isSecretField,
+    });
 
     const { isSupported, isListening, toggleListening } = useVoiceInput({
       langOverride: voiceLang,
@@ -105,7 +133,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           </label>
         )}
         <div
-          className={`flex items-center gap-2 border rounded-lg px-3 bg-input-bg transition focus-within:ring-2 ${disabled
+          className={`flex items-center gap-1.5 border rounded-lg px-3 bg-input-bg transition focus-within:ring-2 ${disabled
               ? 'bg-canvas border-line text-disabled'
               : error
                 ? 'border-danger focus-within:border-danger focus-within:ring-danger/20'
@@ -121,6 +149,24 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             readOnly={readOnly}
             required={required}
             autoComplete={maskable ? 'off' : autoComplete}
+            value={value}
+            defaultValue={defaultValue}
+            onChange={(e) => {
+              if (value === undefined) sample.setUncontrolledValue(e.target.value);
+              onChange?.(e);
+            }}
+            onFocus={(e) => {
+              sample.setIsFocused(true);
+              onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              sample.setIsFocused(false);
+              onBlur?.(e);
+            }}
+            onKeyDown={(e) => {
+              if (sample.handleSampleTabKey(e, localRef.current)) return;
+              onKeyDown?.(e);
+            }}
             style={
               isMaskedWithCss
                 ? ({ ...style, WebkitTextSecurity: 'disc' } as React.CSSProperties)
@@ -129,6 +175,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             placeholder={placeholder ? t(placeholder) : undefined}
             className={`w-full min-w-0 ${compact ? 'py-2 text-xs sm:text-sm' : 'py-2 text-sm'} text-ink placeholder:text-muted bg-transparent outline-none disabled:text-disabled ${className}`}
             {...props}
+          />
+          <SampleTryButton
+            visible={sample.showButton}
+            isCycle={sample.canCycle}
+            samplePreview={sample.nextSample}
+            onTry={() => sample.fillElement(localRef.current)}
           />
           {showVisibilityToggle && (
             <button

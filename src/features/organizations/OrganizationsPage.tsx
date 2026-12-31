@@ -165,10 +165,10 @@ export const OrganizationsPage: React.FC = () => {
           { key: 'created', header: 'Created', render: (r) => formatDateTime(r.createdAt) },
         ]}
         fields={[
-          { name: 'businessName', label: 'Business Name', type: 'text', required: true, maxLength: 150, placeholder: 'e.g. Sri Murugan Transport' },
+          { name: 'businessName', label: 'Business Name', type: 'text', required: true, maxLength: 150, placeholder: 'e.g. Sample Logistics Co.' },
           { name: 'tenantCode', label: 'Tenant Code', type: 'text', hideOnCreate: true, disabledOnEdit: true, omitOnEdit: true, maxLength: 50 },
-          { name: 'companyEmail', label: 'Company Email', type: 'email', maxLength: 150, placeholder: 'e.g. info@murugan.com' },
-          { name: 'companyPhoneNo', label: 'Company Phone', type: 'tel', maxLength: 10, placeholder: 'e.g. 9876543210' },
+          { name: 'companyEmail', label: 'Company Email', type: 'email', maxLength: 150, placeholder: 'e.g. contact@example.com' },
+          { name: 'companyPhoneNo', label: 'Company Phone', type: 'tel', maxLength: 10, placeholder: 'e.g. 9000000001' },
           { name: 'isActive', label: 'Organization Active', type: 'checkbox', defaultValue: true, disabledOnEdit: !isDeveloper },
         ]}
       />

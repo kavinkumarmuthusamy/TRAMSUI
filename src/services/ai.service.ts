@@ -11,6 +11,9 @@ import {
   AiKeepAliveStatusDto,
   AiMessageDto,
   AiMeterAnalyzeResponseDto,
+  AiOpenDataLookupRequestDto,
+  AiOpenDataLookupResponseDto,
+  AiOpenDataSourceItemDto,
   AiProviderInfoDto,
   AiTrainingExampleCreateDto,
   AiUsageReportDto,
@@ -112,7 +115,8 @@ export const aiService = {
     conversationId?: number | null;
     mediaAssetId?: number | null;
     selectedMediaAssetId?: number | null;
-    imageSelectionMode?: 'studio' | 'original' | string | null;
+    imageSelectionMode?: 'catalog' | 'original' | string | null;
+    imageUrl?: string | null;
     targetAction:
       | 'update_vehicle_meter_reading'
       | 'create_maintenance_reading'
@@ -212,6 +216,16 @@ export const aiService = {
 
   async createTrainingExample(payload: AiTrainingExampleCreateDto): Promise<AiFeedbackDto> {
     const res = await api.post<ApiResponse<AiFeedbackDto>>('/ai/training-examples', payload);
+    return res.data.data;
+  },
+
+  async getOpenDataCatalog(): Promise<AiOpenDataSourceItemDto[]> {
+    const res = await api.get<ApiResponse<AiOpenDataSourceItemDto[]>>('/ai/open-data/catalog');
+    return res.data.data || [];
+  },
+
+  async lookupOpenData(payload: AiOpenDataLookupRequestDto): Promise<AiOpenDataLookupResponseDto> {
+    const res = await api.post<ApiResponse<AiOpenDataLookupResponseDto>>('/ai/open-data/lookup', payload);
     return res.data.data;
   },
 };

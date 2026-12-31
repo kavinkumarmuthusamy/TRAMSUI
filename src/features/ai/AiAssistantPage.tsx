@@ -21,17 +21,20 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { Button } from '@/components/ui';
+import { Button, SampleTryButton } from '@/components/ui';
 import {
   useAuth,
   usePermissions,
+  usePlaceholderSample,
   useTranslation,
   useVoiceInput,
 } from '@/hooks';
 import { aiService } from '@/services/ai.service';
 import {
+  driversService,
   fuelTypesService,
   implementationMastersService,
+  jobsService,
   maintenanceTypesService,
   vehicleBrandsService,
   vehicleCategoriesService,
@@ -44,13 +47,16 @@ import type {
   AiAssetEnrichResponseDto,
   AiClarificationOptionDto,
   AiConversationDto,
+  AiFeedbackDto,
   AiMessageDto,
   AiMeterAnalyzeResponseDto,
   AiProviderInfoDto,
   AiRagCitationDto,
   AiUsageSummaryItemDto,
+  DriverOperatorDto,
   FuelTypeDto,
   ImplementationMasterDto,
+  JobDto,
   MaintenanceTypeDto,
   VehicleBrandDto,
   VehicleCategoryDto,
@@ -100,68 +106,115 @@ interface QuickPromptTemplate {
   contexts: readonly string[];
 }
 
-const STARTER_CARDS: readonly PromptStarterCard[] = [
-  {
-    title: 'Quick Expense (Everyday)',
-    prompt: 'Diesel 2500 TN56 UPI',
-    badge: 'Entry + Edit',
-    contexts: ['expenses', 'dashboard'],
-  },
-  {
-    title: 'Rental Job Order',
-    prompt: 'Murugan TN56 4 hours rate 1200',
-    badge: 'Job Entry',
-    contexts: ['jobs', 'dashboard'],
-  },
-  {
-    title: 'Client Payment / Balance',
-    prompt: 'Murugan 5000 paid UPI',
-    badge: 'Payment',
-    contexts: ['jobs', 'financials', 'dashboard'],
-  },
-  {
-    title: 'Joined All-Table Report',
-    prompt: 'Full joined report TN56 this month',
-    badge: 'Smart Report',
-    contexts: ['reports', 'dashboard'],
-  },
-  {
-    title: 'Fleet Vehicle Check',
-    prompt: 'List active vehicles and meter readings',
-    badge: 'Fleet',
-    contexts: ['vehicles', 'implements'],
-  },
-  {
-    title: 'Maintenance Service Log',
-    prompt: 'TN56 oil change 14900 next 15500',
-    badge: 'Service',
-    contexts: ['maintenance'],
-  },
-  {
-    title: 'Crew & Bata Settlements',
-    prompt: 'Show unsettled driver bata and advances',
-    badge: 'Crew',
-    contexts: ['drivers'],
-  },
-  {
-    title: 'Multi-Unit Rate Card',
-    prompt: 'Add rate card 5 kalappai Hours 1000',
-    badge: 'Rate Card',
-    contexts: ['financials', 'implements'],
-  },
-];
+const NEUTRAL_ASSET_EXAMPLE = 'Express 12674';
+const NEUTRAL_CLIENT_EXAMPLE = 'Sample Client';
+const NEUTRAL_STAFF_EXAMPLE = 'Jordan';
+const NEUTRAL_IMPLEMENT_EXAMPLE = 'Heavy Plough Unit';
 
-const QUICK_PROMPT_TEMPLATES: readonly QuickPromptTemplate[] = [
-  { label: 'Diesel Expense', prompt: 'Diesel 2500 TN56 UPI', contexts: ['expenses', 'vehicles'] },
-  { label: 'New Job', prompt: 'Murugan TN56 4 hours rate 1200', contexts: ['jobs'] },
-  { label: 'Client Payment', prompt: 'Murugan 5000 paid UPI', contexts: ['jobs', 'financials'] },
-  { label: 'Service Log', prompt: 'TN56 oil change 14900 next 15500', contexts: ['maintenance', 'vehicles'] },
-  { label: 'Meter Reading', prompt: 'TN56 14850 km', contexts: ['vehicles', 'maintenance', 'jobs'] },
-  { label: 'Add Client', prompt: 'Client Ramesh 9876543210', contexts: ['jobs', 'drivers'] },
-  { label: 'Salary Advance', prompt: 'Ravi advance 1000', contexts: ['drivers', 'financials'] },
-  { label: 'Client Balance?', prompt: 'Murugan balance evlo?', contexts: ['jobs', 'financials', 'reports'] },
-  { label: 'Joined Report', prompt: 'Full joined report TN56 this month', contexts: ['reports', 'financials', 'expenses'] },
-];
+function buildStarterCards(params: {
+  assetLabel: string;
+  assetIsLive: boolean;
+  clientLabel: string;
+  staffLabel: string;
+  implLabel: string;
+  trainedPrompts: string[];
+}): PromptStarterCard[] {
+  const { assetLabel, assetIsLive, clientLabel, staffLabel, implLabel, trainedPrompts } = params;
+  const assetBadgeSuffix = assetIsLive ? 'Live' : 'Sample';
+  const baseCards: PromptStarterCard[] = [
+    {
+      title: 'Quick Expense (Everyday)',
+      prompt: `Fuel 2500 ${assetLabel} UPI`,
+      badge: `Entry · ${assetBadgeSuffix}`,
+      contexts: ['expenses', 'dashboard'],
+    },
+    {
+      title: 'Rental Job Order',
+      prompt: `${clientLabel} ${assetLabel} 4 hours rate 1200`,
+      badge: `Job · ${assetBadgeSuffix}`,
+      contexts: ['jobs', 'dashboard'],
+    },
+    {
+      title: 'Client Payment / Balance',
+      prompt: `${clientLabel} 5000 paid UPI`,
+      badge: `Payment · ${assetBadgeSuffix}`,
+      contexts: ['jobs', 'financials', 'dashboard'],
+    },
+    {
+      title: 'Joined All-Table Report',
+      prompt: `Full joined report ${assetLabel} this month`,
+      badge: `Report · ${assetBadgeSuffix}`,
+      contexts: ['reports', 'dashboard'],
+    },
+    {
+      title: 'Fleet Asset Check',
+      prompt: 'List active vehicles and meter readings',
+      badge: 'Fleet',
+      contexts: ['vehicles', 'implements'],
+    },
+    {
+      title: 'Maintenance Service Log',
+      prompt: `${assetLabel} oil change 14900 next 15500`,
+      badge: `Service · ${assetBadgeSuffix}`,
+      contexts: ['maintenance'],
+    },
+    {
+      title: 'Crew & Bata Settlements',
+      prompt: `Check ${staffLabel} unsettled driver bata and advances`,
+      badge: 'Crew',
+      contexts: ['drivers'],
+    },
+    {
+      title: 'Multi-Unit Rate Card',
+      prompt: `Add rate card ${implLabel} Hours 1000`,
+      badge: `Rate Card · ${assetBadgeSuffix}`,
+      contexts: ['financials', 'implements'],
+    },
+  ];
+
+  const trainedCards: PromptStarterCard[] = trainedPrompts.slice(0, 2).map((p, idx) => ({
+    title: idx === 0 ? 'Company Trained Shortcut' : 'Approved AI Rule',
+    prompt: p,
+    badge: 'Trained Rule',
+    contexts: ['dashboard', 'expenses', 'jobs', 'vehicles', 'reports'],
+  }));
+
+  return [...trainedCards, ...baseCards];
+}
+
+function buildQuickPromptTemplates(params: {
+  assetLabel: string;
+  clientLabel: string;
+  staffLabel: string;
+  implLabel: string;
+  trainedPrompts: string[];
+}): QuickPromptTemplate[] {
+  const { assetLabel, clientLabel, staffLabel, implLabel, trainedPrompts } = params;
+  const trainedItems: QuickPromptTemplate[] = trainedPrompts.slice(0, 3).map((p) => ({
+    label: p.length > 24 ? `${p.slice(0, 22)}…` : p,
+    prompt: p,
+    contexts: ['dashboard', 'expenses', 'jobs', 'vehicles', 'reports'],
+  }));
+
+  return [
+    ...trainedItems,
+    { label: 'Fuel Expense', prompt: `Fuel 2500 ${assetLabel} UPI`, contexts: ['expenses', 'vehicles'] },
+    { label: 'New Job', prompt: `${clientLabel} ${assetLabel} 4 hours rate 1200`, contexts: ['jobs'] },
+    { label: 'Client Payment', prompt: `${clientLabel} 5000 paid UPI`, contexts: ['jobs', 'financials'] },
+    { label: 'Service Log', prompt: `${assetLabel} oil change 14900 next 15500`, contexts: ['maintenance', 'vehicles'] },
+    { label: 'Meter Reading', prompt: `${assetLabel} 14850 km`, contexts: ['vehicles', 'maintenance', 'jobs'] },
+    { label: 'Rate Card', prompt: `Add rate card ${implLabel} Hours 1000`, contexts: ['financials', 'implements'] },
+    { label: 'Salary Advance', prompt: `${staffLabel} advance 1000`, contexts: ['drivers', 'financials'] },
+    { label: 'Client Balance?', prompt: `${clientLabel} balance evlo?`, contexts: ['jobs', 'financials', 'reports'] },
+    { label: 'Joined Report', prompt: `Full joined report ${assetLabel} this month`, contexts: ['reports', 'financials', 'expenses'] },
+    { label: 'Weather & Field', prompt: 'Coimbatore weather today', contexts: ['dashboard', 'jobs', 'vehicles'] },
+    { label: 'Route & Fuel Cost', prompt: 'Distance from Erode to Coimbatore lorry mileage 4.5', contexts: ['dashboard', 'jobs', 'vehicles', 'expenses'] },
+    { label: 'PIN Code Check', prompt: 'Pincode 600001 details', contexts: ['dashboard', 'drivers'] },
+    { label: 'VIN / Specs', prompt: 'What is a rotavator?', contexts: ['vehicles', 'implements'] },
+    { label: 'FX Parts Rate', prompt: '250 USD to INR', contexts: ['expenses', 'financials'] },
+    { label: 'Holidays', prompt: 'Public holidays 2026 India', contexts: ['drivers', 'jobs', 'dashboard'] },
+  ];
+}
 
 export interface AiAssistantPageProps {
   compact?: boolean;
@@ -192,25 +245,6 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
   const [activeTab, setActiveTab] = useState<'chat' | 'usage'>('chat');
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState<boolean>(false);
-
-  const visibleStarterCards = useMemo(() => {
-    if (!screenContext) return STARTER_CARDS.slice(0, 4);
-    const prioritized = [...STARTER_CARDS].sort((a, b) => {
-      const aMatch = a.contexts.includes(screenContext) ? 0 : 1;
-      const bMatch = b.contexts.includes(screenContext) ? 0 : 1;
-      return aMatch - bMatch;
-    });
-    return prioritized.slice(0, 4);
-  }, [screenContext]);
-
-  const orderedQuickPrompts = useMemo(() => {
-    if (!screenContext) return QUICK_PROMPT_TEMPLATES;
-    return [...QUICK_PROMPT_TEMPLATES].sort((a, b) => {
-      const aMatch = a.contexts.includes(screenContext) ? 0 : 1;
-      const bMatch = b.contexts.includes(screenContext) ? 0 : 1;
-      return aMatch - bMatch;
-    });
-  }, [screenContext]);
 
   // Providers & studio options
   const [providers, setProviders] = useState<AiProviderInfoDto[]>([]);
@@ -270,8 +304,9 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
   const [meterAnalysis, setMeterAnalysis] = useState<AiMeterAnalyzeResponseDto | null>(null);
   const [meterFileName, setMeterFileName] = useState<string>('');
   const [attachedMediaId, setAttachedMediaId] = useState<number | null>(null);
-  const [imageSelectionMode, setImageSelectionMode] = useState<'studio' | 'original'>('studio');
+  const [imageSelectionMode, setImageSelectionMode] = useState<'catalog' | 'original'>('catalog');
   const [selectedMediaAssetId, setSelectedMediaAssetId] = useState<number | null>(null);
+  const [selectedCatalogImageUrl, setSelectedCatalogImageUrl] = useState<string>('');
 
   // Human-editable meter / bill / license / asset review fields (never auto-saved!)
   const [reviewVehicleId, setReviewVehicleId] = useState<string>('');
@@ -308,7 +343,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
   const [reviewNotes, setReviewNotes] = useState<string>('');
   const [preparingMeterSave, setPreparingMeterSave] = useState<boolean>(false);
 
-  // Reference lookups
+  // Reference lookups & dynamic company-trained prompt context
   const [vehicles, setVehicles] = useState<VehicleDto[]>([]);
   const [maintenanceTypes, setMaintenanceTypes] = useState<MaintenanceTypeDto[]>([]);
   const [vehicleCategories, setVehicleCategories] = useState<VehicleCategoryDto[]>([]);
@@ -316,6 +351,79 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
   const [vehicleBrands, setVehicleBrands] = useState<VehicleBrandDto[]>([]);
   const [fuelTypes, setFuelTypes] = useState<FuelTypeDto[]>([]);
   const [implementationMasters, setImplementationMasters] = useState<ImplementationMasterDto[]>([]);
+  const [approvedFeedbacks, setApprovedFeedbacks] = useState<AiFeedbackDto[]>([]);
+  const [recentJobs, setRecentJobs] = useState<JobDto[]>([]);
+  const [driversList, setDriversList] = useState<DriverOperatorDto[]>([]);
+
+  const visibleStarterCards = useMemo(() => {
+    const assetLabel = vehicles[0]?.vehicleNumber || NEUTRAL_ASSET_EXAMPLE;
+    const clientLabel = recentJobs.find((j) => Boolean(j.customerName?.trim()))?.customerName?.trim() || NEUTRAL_CLIENT_EXAMPLE;
+    const staffLabel = driversList.find((d) => Boolean(d.driverName?.trim()))?.driverName?.trim() || NEUTRAL_STAFF_EXAMPLE;
+    const implLabel = implementationMasters[0]?.implementationName || NEUTRAL_IMPLEMENT_EXAMPLE;
+    const trainedPrompts = Array.from(
+      new Set(
+        approvedFeedbacks
+          .filter((f) => f.approvalStatus === 2 && Boolean(f.userPrompt?.trim()))
+          .map((f) => f.userPrompt.trim())
+      )
+    );
+    const dynamicCards = buildStarterCards({
+      assetLabel,
+      assetIsLive: Boolean(vehicles[0]?.vehicleNumber),
+      clientLabel,
+      staffLabel,
+      implLabel,
+      trainedPrompts,
+    });
+    if (!screenContext) return dynamicCards.slice(0, 4);
+    const prioritized = [...dynamicCards].sort((a, b) => {
+      const aMatch = a.contexts.includes(screenContext) ? 0 : 1;
+      const bMatch = b.contexts.includes(screenContext) ? 0 : 1;
+      return aMatch - bMatch;
+    });
+    return prioritized.slice(0, 4);
+  }, [vehicles, recentJobs, driversList, implementationMasters, approvedFeedbacks, screenContext]);
+
+  const orderedQuickPrompts = useMemo(() => {
+    const assetLabel = vehicles[0]?.vehicleNumber || NEUTRAL_ASSET_EXAMPLE;
+    const clientLabel = recentJobs.find((j) => Boolean(j.customerName?.trim()))?.customerName?.trim() || NEUTRAL_CLIENT_EXAMPLE;
+    const staffLabel = driversList.find((d) => Boolean(d.driverName?.trim()))?.driverName?.trim() || NEUTRAL_STAFF_EXAMPLE;
+    const implLabel = implementationMasters[0]?.implementationName || NEUTRAL_IMPLEMENT_EXAMPLE;
+    const trainedPrompts = Array.from(
+      new Set(
+        approvedFeedbacks
+          .filter((f) => f.approvalStatus === 2 && Boolean(f.userPrompt?.trim()))
+          .map((f) => f.userPrompt.trim())
+      )
+    );
+    const templates = buildQuickPromptTemplates({
+      assetLabel,
+      clientLabel,
+      staffLabel,
+      implLabel,
+      trainedPrompts,
+    });
+    if (!screenContext) return templates;
+    return [...templates].sort((a, b) => {
+      const aMatch = a.contexts.includes(screenContext) ? 0 : 1;
+      const bMatch = b.contexts.includes(screenContext) ? 0 : 1;
+      return aMatch - bMatch;
+    });
+  }, [vehicles, recentJobs, driversList, implementationMasters, approvedFeedbacks, screenContext]);
+
+  const composerSampleOptions = useMemo(() => {
+    const livePrompt = visibleStarterCards[0]?.prompt;
+    const secondPrompt = orderedQuickPrompts[1]?.prompt;
+    return Array.from(
+      new Set([livePrompt, secondPrompt, 'Fuel 2500 Express 12674 UPI'].filter((s): s is string => Boolean(s)))
+    );
+  }, [visibleStarterCards, orderedQuickPrompts]);
+
+  const composerSample = usePlaceholderSample({
+    sampleValue: composerSampleOptions,
+    value: inputText,
+    disabled: sending,
+  });
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -390,21 +498,39 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
     [autoSpeak, speak, voiceLang]
   );
 
+  const canViewJobsLookup = canAccessAny(['jobs']);
+  const canViewDriversLookup = canAccessAny(['drivers']);
+
   const loadInitial = useCallback(async () => {
     setLoadingConvos(true);
     try {
-      const [provList, convoList, vehRes, maintRes, vCatRes, vTypeRes, vBrandRes, fuelRes, implMasterRes] =
-        await Promise.allSettled([
-          aiService.getProviders(),
-          aiService.listConversations(),
-          vehiclesService.getAll({ pageNumber: 1, pageSize: 100 }),
-          maintenanceTypesService.getAll({ pageNumber: 1, pageSize: 100 }),
-          vehicleCategoriesService.getAll({ pageNumber: 1, pageSize: 100 }),
-          vehicleTypesService.getAll({ pageNumber: 1, pageSize: 100 }),
-          vehicleBrandsService.getAll({ pageNumber: 1, pageSize: 100 }),
-          fuelTypesService.getAll({ pageNumber: 1, pageSize: 100 }),
-          implementationMastersService.getAll({ pageNumber: 1, pageSize: 100 }),
-        ]);
+      const [
+        provList,
+        convoList,
+        vehRes,
+        maintRes,
+        vCatRes,
+        vTypeRes,
+        vBrandRes,
+        fuelRes,
+        implMasterRes,
+        feedbackRes,
+        jobsRes,
+        driversRes,
+      ] = await Promise.allSettled([
+        aiService.getProviders(),
+        aiService.listConversations(),
+        vehiclesService.getAll({ pageNumber: 1, pageSize: 100 }),
+        maintenanceTypesService.getAll({ pageNumber: 1, pageSize: 100 }),
+        vehicleCategoriesService.getAll({ pageNumber: 1, pageSize: 100 }),
+        vehicleTypesService.getAll({ pageNumber: 1, pageSize: 100 }),
+        vehicleBrandsService.getAll({ pageNumber: 1, pageSize: 100 }),
+        fuelTypesService.getAll({ pageNumber: 1, pageSize: 100 }),
+        implementationMastersService.getAll({ pageNumber: 1, pageSize: 100 }),
+        aiService.listFeedback().catch(() => [] as AiFeedbackDto[]),
+        canViewJobsLookup ? jobsService.getAll({ pageNumber: 1, pageSize: 5 }) : Promise.resolve(null),
+        canViewDriversLookup ? driversService.getAll({ pageNumber: 1, pageSize: 5 }) : Promise.resolve(null),
+      ]);
 
       if (provList.status === 'fulfilled') {
         setProviders(provList.value);
@@ -433,12 +559,15 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
       if (vBrandRes.status === 'fulfilled') setVehicleBrands(vBrandRes.value.items || []);
       if (fuelRes.status === 'fulfilled') setFuelTypes(fuelRes.value.items || []);
       if (implMasterRes.status === 'fulfilled') setImplementationMasters(implMasterRes.value.items || []);
+      if (feedbackRes.status === 'fulfilled') setApprovedFeedbacks(feedbackRes.value || []);
+      if (jobsRes.status === 'fulfilled' && jobsRes.value) setRecentJobs(jobsRes.value.items || []);
+      if (driversRes.status === 'fulfilled' && driversRes.value) setDriversList(driversRes.value.items || []);
     } catch (err) {
       setChatError(extractErrorMessage(err, 'Failed to initialize TRAMS AI.'));
     } finally {
       setLoadingConvos(false);
     }
-  }, []);
+  }, [canViewJobsLookup, canViewDriversLookup]);
 
   useEffect(() => {
     void loadInitial();
@@ -903,15 +1032,20 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         preferredProvider: 'auto',
         language,
         conversationId: activeConversationId,
-        generateStudioImage: true,
+        generateStudioImage: false,
       });
 
       setMeterAnalysis(result);
       setAssetEnrichment(null);
       setAttachedMediaId(result.mediaAssetId);
-      const preferStudio = Boolean(result.studioMediaAssetId || result.studioStorageUrl);
-      setImageSelectionMode(preferStudio ? 'studio' : 'original');
-      setSelectedMediaAssetId(preferStudio ? result.studioMediaAssetId ?? result.mediaAssetId : result.mediaAssetId);
+      const kindLower = (result.detectedAssetKind || result.meterType || '').toLowerCase();
+      const catalogUrl = result.catalogImageUrl || result.catalogImageCandidates?.[0] || '';
+      setSelectedCatalogImageUrl(catalogUrl);
+      const preferCatalog =
+        Boolean(catalogUrl) &&
+        (kindLower === 'vehicle' || kindLower === 'implement' || meterKind === 'vehicle' || meterKind === 'implement');
+      setImageSelectionMode(preferCatalog ? 'catalog' : 'original');
+      setSelectedMediaAssetId(result.mediaAssetId);
 
       setReviewVehicleId(result.matchedVehicleId ? String(result.matchedVehicleId) : '');
       setReviewReading(
@@ -955,7 +1089,6 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
       setReviewImplementName(result.implementNameHint || result.documentTitle || '');
       setReviewCompatibleVehicleType(result.vehicleTypeHint || 'Tractor');
 
-      const kindLower = (result.detectedAssetKind || result.meterType || '').toLowerCase();
       if (meterKind === 'vehicle' || kindLower === 'vehicle') {
         setReviewTargetAction('create_vehicle');
       } else if (meterKind === 'implement' || kindLower === 'implement') {
@@ -977,8 +1110,8 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
       );
       toast.info(
         cleanFiles.length > 1
-          ? `Extracted combined details from ${cleanFiles.length} photos + cutout ready. Review before saving.`
-          : 'Photo extracted & studio cutout ready. Verify details before saving.'
+          ? `Extracted combined details from ${cleanFiles.length} photos. Review before saving.`
+          : 'Photo analyzed. Verify details before saving.'
       );
     } catch (err) {
       toast.error(extractErrorMessage(err, 'Unable to analyze uploaded photo(s).'));
@@ -1008,6 +1141,9 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
       setAttachedMediaId(null);
       setSelectedMediaAssetId(null);
       setMeterFileName('');
+      if (!assetEnrichment) {
+        setSelectedCatalogImageUrl('');
+      }
     }
   };
 
@@ -1046,6 +1182,13 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
       });
 
       setAssetEnrichment(res);
+      const enrichedCatalogUrl = res.catalogImageUrl || res.catalogImageCandidates?.[0] || '';
+      if (enrichedCatalogUrl) {
+        setSelectedCatalogImageUrl(enrichedCatalogUrl);
+        if (!fromReviewPanel || imageSelectionMode === 'catalog' || !meterAnalysis) {
+          setImageSelectionMode('catalog');
+        }
+      }
       if (res.assetKind === 'implement') {
         setReviewTargetAction('create_implement');
         if (res.implementCategory) setReviewImplementCategory((prev) => (fromReviewPanel && prev.trim() ? prev : res.implementCategory!));
@@ -1104,8 +1247,10 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         const proposal = (await aiService.prepareMeterSave({
           conversationId: activeConversationId,
           mediaAssetId: meterAnalysis?.mediaAssetId ?? attachedMediaId,
-          selectedMediaAssetId: selectedMediaAssetId ?? undefined,
+          selectedMediaAssetId:
+            imageSelectionMode === 'original' ? (selectedMediaAssetId ?? meterAnalysis?.mediaAssetId ?? undefined) : undefined,
           imageSelectionMode,
+          imageUrl: imageSelectionMode === 'catalog' ? (selectedCatalogImageUrl || undefined) : undefined,
           targetAction: 'create_vehicle',
           vehicleNumber: reviewVehicleNumber.trim().toUpperCase(),
           vehicleCategoryName: reviewVehicleCategory.trim() || undefined,
@@ -1144,8 +1289,10 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         const proposal = (await aiService.prepareMeterSave({
           conversationId: activeConversationId,
           mediaAssetId: meterAnalysis?.mediaAssetId ?? attachedMediaId,
-          selectedMediaAssetId: selectedMediaAssetId ?? undefined,
+          selectedMediaAssetId:
+            imageSelectionMode === 'original' ? (selectedMediaAssetId ?? meterAnalysis?.mediaAssetId ?? undefined) : undefined,
           imageSelectionMode,
+          imageUrl: imageSelectionMode === 'catalog' ? (selectedCatalogImageUrl || undefined) : undefined,
           targetAction: 'create_implement',
           implementCategory: reviewImplementCategory.trim(),
           implementName: reviewImplementName.trim(),
@@ -2077,13 +2224,26 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                     type="text"
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
+                    onFocus={() => composerSample.setIsFocused(true)}
+                    onBlur={() => composerSample.setIsFocused(false)}
+                    onKeyDown={(e) => {
+                      composerSample.handleSampleTabKey(e, composerInputRef.current);
+                    }}
                     disabled={sending}
                     placeholder={
                       language === 'tanglish'
-                        ? 'Type simple (e.g. Diesel 2500 TN56 UPI / Murugan balance evlo?)...'
-                        : t('Type or speak normally (e.g. Diesel 2500 TN56)...')
+                        ? `Type simple (e.g. ${composerSampleOptions[0]})...`
+                        : `${t('Type or speak normally')} (e.g. ${composerSampleOptions[0]})...`
                     }
                     className="flex-1 min-w-0 bg-transparent px-1.5 sm:px-2 py-1.5 text-base sm:text-sm text-heading placeholder:text-secondary focus:outline-none"
+                  />
+
+                  <SampleTryButton
+                    visible={composerSample.showButton}
+                    isCycle={composerSample.canCycle}
+                    samplePreview={composerSample.nextSample}
+                    onTry={() => composerSample.fillElement(composerInputRef.current)}
+                    className="hidden min-[360px]:inline-flex"
                   />
 
                   <button
@@ -2204,6 +2364,8 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         onChangeImageSelectionMode={setImageSelectionMode}
         selectedMediaAssetId={selectedMediaAssetId}
         onChangeSelectedMediaAssetId={setSelectedMediaAssetId}
+        selectedCatalogImageUrl={selectedCatalogImageUrl}
+        onChangeSelectedCatalogImageUrl={setSelectedCatalogImageUrl}
         vehicles={vehicles}
         maintenanceTypes={maintenanceTypes}
         vehicleCategories={vehicleCategories}

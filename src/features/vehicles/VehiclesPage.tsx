@@ -513,10 +513,10 @@ export const VehiclesPage: React.FC = () => {
               required: true,
               maxLength: 50,
               autoCapitalize: 'characters',
-              placeholder: 'e.g. TN01AB1234 or 22BH1234AA',
+              placeholder: 'e.g. AB12CD3456 or Express 12674',
               formatOnChange: formatVehicleNumberInput,
               validate: validateIndianVehicleNumber,
-              hint: 'Auto-decodes Indian RTO & triggers AI enrichment for matching specs.',
+              hint: 'Accepts road RC plates or any custom fleet/train name or number; auto-enriches specs via AI.',
               onAsyncEffect: async (nextVal, nextForm, isEdit) => {
                 if (isEdit) return;
                 return runVehicleFormAiEnrich({
@@ -549,7 +549,7 @@ export const VehiclesPage: React.FC = () => {
               label: 'Model Name',
               type: 'text',
               maxLength: 100,
-              placeholder: 'e.g. Swaraj 855 FE, Nexon EV, Super Carry CNG',
+              placeholder: 'e.g. Model X200, Express 12674, EV Van',
               hint: 'Typing Brand or Model auto-collects Type, Fuel (EV/Petrol+CNG/Diesel) & Top Speed.',
               onAsyncEffect: async (nextVal, nextForm, isEdit) => {
                 if (isEdit) return;
@@ -580,7 +580,7 @@ export const VehiclesPage: React.FC = () => {
               type: 'select',
               numericSelect: true,
               required: true,
-              placeholder: 'Search or type new (e.g. JCB)...',
+              placeholder: 'Search or type new (e.g. Train, Truck)...',
               onCreateOption: handleQuickCreateType,
               options: types.map((t) => ({ value: t.vehicleTypeId, label: t.typeName })),
             },
@@ -847,7 +847,7 @@ export const VehiclesPage: React.FC = () => {
             { key: 'status', header: 'Status', render: (r) => masterBadge(r.status) },
           ]}
           fields={[
-            { name: 'brandName', label: 'Brand Name', type: 'text', required: true, maxLength: 100, placeholder: 'e.g. JCB' },
+            { name: 'brandName', label: 'Brand Name', type: 'text', required: true, maxLength: 100, placeholder: 'e.g. Atlas Motors or Rail Corp' },
             { name: 'status', label: 'Status', type: 'select', numericSelect: true, translateOptions: true, hideOnCreate: true, defaultValue: VehicleMasterStatus.Active, options: masterStatusOptions },
             { name: 'description', label: 'Description', type: 'textarea', maxLength: 255, placeholder: 'e.g. Equipment manufacturer details' },
           ]}

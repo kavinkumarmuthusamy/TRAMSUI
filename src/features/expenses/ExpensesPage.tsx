@@ -1063,7 +1063,7 @@ export const ExpensesPage: React.FC = () => {
                       label="Expense Title"
                       required
                       maxLength={150}
-                      placeholder="e.g. Diesel Refill - 50L"
+                      placeholder="e.g. Fuel Fill - 50L"
                       error={fieldErrors.title}
                       value={form.title}
                       onChange={(e) => {
@@ -1365,7 +1365,7 @@ export const ExpensesPage: React.FC = () => {
                         id="expense-vendor"
                         label="Vendor Name"
                         maxLength={150}
-                        placeholder="e.g. IndianOil Fuel Station"
+                        placeholder="e.g. City Fuel Station"
                         error={fieldErrors.vendorName}
                         value={form.vendorName}
                         onChange={(e) => {
@@ -1378,7 +1378,7 @@ export const ExpensesPage: React.FC = () => {
                         label="Bill / Invoice No."
                         maxLength={100}
                         autoCapitalize="characters"
-                        placeholder="e.g. INV-2026-001"
+                        placeholder="e.g. INV-0001"
                         error={fieldErrors.billNumber}
                         value={form.billNumber}
                         onChange={(e) => {

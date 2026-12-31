@@ -411,8 +411,8 @@ export const MaintenancePage: React.FC = () => {
                 return null;
               },
             },
-            { name: 'servicePerformedBy', label: 'Performed By', type: 'text', maxLength: 150, placeholder: 'e.g. Karthik Mechanics' },
-            { name: 'serviceProviderName', label: 'Service Center / Vendor', type: 'text', maxLength: 150, placeholder: 'e.g. Sri Murugan Auto Works' },
+            { name: 'servicePerformedBy', label: 'Performed By', type: 'text', maxLength: 150, placeholder: 'e.g. Fleet Technician' },
+            { name: 'serviceProviderName', label: 'Service Center / Vendor', type: 'text', maxLength: 150, placeholder: 'e.g. City Auto Service Center' },
             { name: 'description', label: 'Service Notes', type: 'textarea', maxLength: 500, placeholder: 'e.g. Engine oil & hydraulic filter changed' },
           ]}
         />

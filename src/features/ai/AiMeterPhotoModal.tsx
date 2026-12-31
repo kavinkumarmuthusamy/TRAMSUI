@@ -3,9 +3,9 @@ import {
   AlertTriangle,
   Camera,
   Check,
-  Cpu,
   Fuel,
   Gauge,
+  Globe,
   Image as ImageIcon,
   ImagePlus,
   MapPin,
@@ -13,15 +13,11 @@ import {
   ShieldAlert,
   Sparkles,
   Upload,
-  Wand2,
   X,
 } from 'lucide-react';
-import { Badge, Button, Modal } from '@/components/ui';
+import { Badge, Button, Modal, SampleTextField } from '@/components/ui';
 import { useTranslation } from '@/hooks/useTranslation';
-import {
-  FUEL_COMBINATION_OPTIONS,
-  PLATE_COLOR_OPTIONS,
-} from '@/utils/aiAssetEnrichHelper';
+import { FUEL_COMBINATION_OPTIONS } from '@/utils/aiAssetEnrichHelper';
 import type {
   AiAssetEnrichResponseDto,
   AiMeterAnalyzeResponseDto,
@@ -35,14 +31,14 @@ import type {
 } from '@/types';
 
 const METER_KIND_OPTIONS = [
-  { value: 'auto', label: 'Auto Detect (Vehicle / Implement / Meter / Bill)' },
-  { value: 'vehicle', label: 'New Vehicle (1–3 Photos Auto-Fill + Cutout)' },
-  { value: 'implement', label: 'New Implement (1–3 Photos Auto-Fill + Cutout)' },
+  { value: 'auto', label: 'Auto Detect' },
+  { value: 'vehicle', label: 'New Vehicle' },
+  { value: 'implement', label: 'New Implement' },
   { value: 'odometer', label: 'Odometer (KM)' },
   { value: 'hour_meter', label: 'Hour Meter (Hours)' },
   { value: 'fuel_gauge', label: 'Fuel Gauge (%)' },
-  { value: 'expense_bill', label: 'Expense Bill / Diesel Slip' },
-  { value: 'driver_license', label: 'Driver License / ID' },
+  { value: 'expense_bill', label: 'Expense / Fuel Bill' },
+  { value: 'driver_license', label: 'Driver License' },
 ] as const;
 
 export type MeterPhotoTargetAction =
@@ -72,10 +68,12 @@ interface AiMeterPhotoModalProps {
   onReanalyze: () => void;
   meterAnalysis: AiMeterAnalyzeResponseDto | null;
   meterFileName: string;
-  imageSelectionMode: 'studio' | 'original';
-  onChangeImageSelectionMode: (mode: 'studio' | 'original') => void;
+  imageSelectionMode: 'catalog' | 'original';
+  onChangeImageSelectionMode: (mode: 'catalog' | 'original') => void;
   selectedMediaAssetId: number | null;
   onChangeSelectedMediaAssetId: (mediaAssetId: number | null) => void;
+  selectedCatalogImageUrl: string;
+  onChangeSelectedCatalogImageUrl: (url: string) => void;
   vehicles: VehicleDto[];
   maintenanceTypes: MaintenanceTypeDto[];
   vehicleCategories: VehicleCategoryDto[];
@@ -155,8 +153,6 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
   onClose,
   meterKind,
   onChangeMeterKind,
-  meterVehicleHint,
-  onChangeVehicleHint,
   enrichmentClue,
   onChangeEnrichmentClue,
   enrichingAsset,
@@ -173,6 +169,8 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
   onChangeImageSelectionMode,
   selectedMediaAssetId,
   onChangeSelectedMediaAssetId,
+  selectedCatalogImageUrl,
+  onChangeSelectedCatalogImageUrl,
   vehicles,
   maintenanceTypes,
   vehicleCategories,
@@ -214,8 +212,6 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
   onChangeLicenseExpiry,
   reviewVehicleNumber,
   onChangeVehicleNumber,
-  reviewPlateColor,
-  onChangePlateColor,
   reviewVehicleCategory,
   onChangeVehicleCategory,
   reviewVehicleType,
@@ -266,8 +262,24 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
     };
   }, [localPreviews]);
 
-  const hasStudioCutout = Boolean(meterAnalysis?.studioStorageUrl);
   const uploadedPreviews = meterAnalysis?.imagePreviews ?? [];
+
+  const catalogCandidates = useMemo(() => {
+    const raw = [
+      selectedCatalogImageUrl,
+      ...(assetEnrichment?.catalogImageCandidates || []),
+      ...(meterAnalysis?.catalogImageCandidates || []),
+      assetEnrichment?.catalogImageUrl || '',
+      meterAnalysis?.catalogImageUrl || '',
+    ];
+    return Array.from(new Set(raw.map((u) => (u || '').trim()).filter((u) => u.startsWith('https://')))).slice(0, 4);
+  }, [selectedCatalogImageUrl, assetEnrichment, meterAnalysis]);
+
+  const activeCatalogUrl =
+    (selectedCatalogImageUrl && catalogCandidates.includes(selectedCatalogImageUrl) ? selectedCatalogImageUrl : '') ||
+    catalogCandidates[0] ||
+    '';
+
   const activeOriginalPreview = useMemo(() => {
     if (uploadedPreviews.length === 0) return null;
     if (imageSelectionMode === 'original' && selectedMediaAssetId) {
@@ -277,102 +289,123 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
     return uploadedPreviews.find((p) => p.isPrimary) || uploadedPreviews[0];
   }, [uploadedPreviews, imageSelectionMode, selectedMediaAssetId]);
 
+  const hasCatalogPhoto = Boolean(activeCatalogUrl);
+  const hasUploadedPhoto = uploadedPreviews.length > 0 || Boolean(meterAnalysis?.originalStorageUrl);
+  const effectiveImageMode: 'catalog' | 'original' =
+    imageSelectionMode === 'catalog' && hasCatalogPhoto
+      ? 'catalog'
+      : hasUploadedPhoto
+        ? 'original'
+        : 'catalog';
+
   const largePreviewUrl =
-    imageSelectionMode === 'studio' && meterAnalysis?.studioStorageUrl
-      ? meterAnalysis.studioStorageUrl
+    effectiveImageMode === 'catalog'
+      ? activeCatalogUrl
       : activeOriginalPreview?.storageUrl || meterAnalysis?.originalStorageUrl || meterAnalysis?.storageUrl || '';
 
   const showReviewPanel = Boolean(meterAnalysis || assetEnrichment);
+  const isAssetOnboardingAction =
+    reviewTargetAction === 'create_vehicle' || reviewTargetAction === 'create_implement';
 
   const effectiveRtoState = assetEnrichment?.rtoState || meterAnalysis?.rtoState;
   const effectiveRtoOffice = assetEnrichment?.rtoOffice || meterAnalysis?.rtoOffice;
-  const effectiveSeries = assetEnrichment?.plateSeriesType || meterAnalysis?.plateSeriesType;
   const effectivePower = assetEnrichment?.typicalPowerOrCapacity || meterAnalysis?.typicalPowerOrCapacity;
   const effectiveServiceInt = assetEnrichment?.serviceIntervalHint || meterAnalysis?.serviceIntervalHint;
-  const effectiveProviders = Array.from(
-    new Set([...(assetEnrichment?.contributingProviders || []), ...(meterAnalysis?.contributingProviders || [])])
-  );
-  const effectiveFuelSignals = Array.from(
-    new Set([...(assetEnrichment?.fuelSignals || []), ...(meterAnalysis?.fuelSignals || [])])
-  );
+  const effectiveConfidence = assetEnrichment?.confidence ?? meterAnalysis?.confidence ?? 0;
 
   const activeMissingPrompts = useMemo(() => {
     if (!showReviewPanel) return [];
-    const baseList = assetEnrichment?.missingFields ?? meterAnalysis?.missingFields ?? [];
-    const list: string[] = [...baseList];
-    const addIfMissing = (cond: boolean, label: string) => {
-      if (cond && !list.some((x) => x.toLowerCase().includes(label.toLowerCase()))) {
-        list.push(label);
-      }
-    };
-    const removeIfFilled = (filled: boolean, keyword: string) => {
-      if (!filled) return;
-      for (let i = list.length - 1; i >= 0; i -= 1) {
-        if (list[i].toLowerCase().includes(keyword.toLowerCase())) {
-          list.splice(i, 1);
-        }
-      }
-    };
-
+    const list: string[] = [];
     if (reviewTargetAction === 'create_vehicle') {
-      removeIfFilled(Boolean(reviewVehicleNumber.trim()), 'vehicle number');
-      removeIfFilled(Boolean(reviewVehicleCategory.trim()), 'category');
-      removeIfFilled(Boolean(reviewVehicleType.trim()), 'vehicle type');
-      removeIfFilled(Boolean(reviewBrandName.trim()), 'brand');
-      removeIfFilled(Boolean(reviewModelName.trim()), 'model');
-      removeIfFilled(Boolean(reviewFuelName.trim()), 'fuel');
-      addIfMissing(!reviewVehicleNumber.trim(), 'Vehicle Number (Registration Plate)');
-      addIfMissing(!reviewVehicleType.trim(), 'Vehicle Type');
-      addIfMissing(!reviewBrandName.trim(), 'Brand');
+      if (!reviewVehicleNumber.trim()) list.push('Vehicle / Asset Number');
+      if (!reviewVehicleType.trim()) list.push('Vehicle Type');
+      if (!reviewBrandName.trim()) list.push('Brand');
     } else if (reviewTargetAction === 'create_implement') {
-      removeIfFilled(Boolean(reviewImplementCategory.trim()), 'category');
-      removeIfFilled(Boolean(reviewImplementName.trim()), 'name');
-      addIfMissing(!reviewImplementCategory.trim(), 'Implement Category / Master');
-      addIfMissing(!reviewImplementName.trim(), 'Implement Name');
+      if (!reviewImplementCategory.trim()) list.push('Implement Category');
+      if (!reviewImplementName.trim()) list.push('Implement Name');
     }
     return list;
   }, [
     showReviewPanel,
-    assetEnrichment,
-    meterAnalysis,
     reviewTargetAction,
     reviewVehicleNumber,
-    reviewVehicleCategory,
     reviewVehicleType,
     reviewBrandName,
-    reviewModelName,
-    reviewFuelName,
     reviewImplementCategory,
     reviewImplementName,
   ]);
 
-  const isAssetOnboardingAction =
-    reviewTargetAction === 'create_vehicle' || reviewTargetAction === 'create_implement';
-
   const allFuelSuggestions = useMemo(
-    () =>
-      Array.from(
-        new Set([...FUEL_COMBINATION_OPTIONS, ...fuelTypes.map((f) => f.fuelName)])
-      ),
+    () => Array.from(new Set([...FUEL_COMBINATION_OPTIONS, ...fuelTypes.map((f) => f.fuelName)])),
     [fuelTypes]
   );
+
+  const clueSampleOptions = useMemo(() => {
+    const dynamicSamples = vehicles
+      .slice(0, 2)
+      .map((v) => [v.vehicleNumber, v.brandName, v.modelName].filter(Boolean).join(' ').trim())
+      .filter(Boolean);
+    return Array.from(
+      new Set([...dynamicSamples, 'Express 12674 Electric Train', 'AB12CD3456 Cargo EV', 'Heavy Plough Unit'])
+    );
+  }, [vehicles]);
+
+  const hintPlateSamples = useMemo(() => {
+    const firstVeh = vehicles.find((v) => Boolean(v.vehicleNumber))?.vehicleNumber;
+    return firstVeh ? [firstVeh, 'Express 12674', 'AB12CD3456'] : ['Express 12674', 'AB12CD3456', 'TRK-104'];
+  }, [vehicles]);
+
+  const cleanWarnings = useMemo(() => {
+    return (meterAnalysis?.warnings || []).filter((w) => {
+      if (!w) return false;
+      const low = w.toLowerCase();
+      // Never surface raw secondary-provider billing/HTTP/studio fallback noise in UI
+      return !low.includes('http 4') && !low.includes('exceeded your current quota') && !low.includes('credit balance') && !low.includes('studio cutout');
+    });
+  }, [meterAnalysis?.warnings]);
+
+  const highlightTitle = useMemo(() => {
+    if (reviewTargetAction === 'create_implement') {
+      return [reviewImplementName, reviewImplementCategory].filter(Boolean).join(' · ') || meterAnalysis?.documentTitle || t('Implement Asset');
+    }
+    if (reviewTargetAction === 'create_vehicle') {
+      return (
+        [reviewBrandName, reviewModelName].filter(Boolean).join(' ') ||
+        reviewVehicleNumber ||
+        meterAnalysis?.documentTitle ||
+        t('Vehicle Asset')
+      );
+    }
+    return meterAnalysis?.documentTitle || reviewTitle || t('Scanned Document');
+  }, [
+    reviewTargetAction,
+    reviewImplementName,
+    reviewImplementCategory,
+    reviewBrandName,
+    reviewModelName,
+    reviewVehicleNumber,
+    meterAnalysis?.documentTitle,
+    reviewTitle,
+    t,
+  ]);
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       size="xl"
-      title="AI Multi-Photo Asset Onboarding, 3rd-Party Spec Lookup & Meter Reader"
-      subtitle="Upload 1–3 photos OR type any Plate / Brand / Model clue. AI decodes Indian RTOs, confirms EV / Diesel / Petrol / CNG / Combined fuels across configured 3rd-party AIs, removes backgrounds cleanly, and highlights missing details before saving."
+      title="AI Asset Onboarding & Reader"
+      subtitle="Upload 1–3 photos or enter any plate, brand, or model to auto-fill specs and fetch a clean brand image."
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end">
-          <div>
-            <label className="block text-xs font-medium text-secondary mb-1">{t('Photo / Onboarding Mode')}</label>
+        {/* Single Clean Unified AI Input Bar */}
+        <div className="rounded-2xl border border-line bg-elevated/50 p-3 space-y-2.5">
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
             <select
               value={meterKind}
               onChange={(e) => onChangeMeterKind(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-xs text-ink"
+              aria-label={t('Scan mode')}
+              className="w-full lg:w-44 px-3 py-2 rounded-xl border border-line bg-surface text-xs font-medium text-ink shrink-0"
             >
               {METER_KIND_OPTIONS.map((k) => (
                 <option key={k.value} value={k.value}>
@@ -380,191 +413,145 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                 </option>
               ))}
             </select>
-          </div>
 
-          <div>
-            <label className="block text-xs font-medium text-secondary mb-1">
-              {t('Vehicle Registration Hint (Optional)')}
-            </label>
-            <input
-              type="text"
-              value={meterVehicleHint}
-              onChange={(e) => onChangeVehicleHint(e.target.value)}
-              placeholder="e.g. TN36AT4609"
-              className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-xs text-ink uppercase font-mono"
-            />
-          </div>
+            <div className="flex-1 min-w-0">
+              <SampleTextField
+                type="text"
+                value={enrichmentClue}
+                onChange={(e) => onChangeEnrichmentClue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && enrichmentClue.trim()) {
+                    e.preventDefault();
+                    onEnrichFromClue(false);
+                  }
+                }}
+                sampleValue={clueSampleOptions}
+                placeholder="Type plate, brand, model, or implement (e.g. Express 12674, AB12CD3456)..."
+                className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-xs text-ink"
+              />
+            </div>
 
-          <div className="sm:col-span-2 lg:col-span-1 flex items-center gap-2">
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                onSelectFiles(e.target.files, false);
-                e.target.value = '';
-              }}
-            />
-            <input
-              ref={appendFileRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                onSelectFiles(e.target.files, true);
-                e.target.value = '';
-              }}
-            />
-            <Button
-              className="flex-1"
-              onClick={() => fileRef.current?.click()}
-              isLoading={analyzingPhoto}
-            >
-              <Upload className="w-4 h-4" />
-              {analyzingPhoto ? t('Analyzing Photos...') : t('Select 1–3 Photos')}
-            </Button>
-            {selectedFiles.length > 0 && selectedFiles.length < 3 && !analyzingPhoto && (
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  onSelectFiles(e.target.files, false);
+                  e.target.value = '';
+                }}
+              />
+              <input
+                ref={appendFileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  onSelectFiles(e.target.files, true);
+                  e.target.value = '';
+                }}
+              />
+
               <Button
                 type="button"
                 variant="outline"
-                title={t('Add another angle / plate / meter photo (max 3)')}
-                onClick={() => appendFileRef.current?.click()}
+                onClick={() => fileRef.current?.click()}
+                isLoading={analyzingPhoto}
+                className="flex-1 sm:flex-none justify-center"
               >
-                <ImagePlus className="w-4 h-4" />
+                <Upload className="w-4 h-4" />
+                {analyzingPhoto ? t('Analyzing...') : t('Upload Photos')}
               </Button>
-            )}
-          </div>
-        </div>
 
-        {/* Single-Input Progressive Enrichment Strip (Works even without uploading a photo first!) */}
-        <div className="rounded-xl border border-accent/25 bg-accent-soft/20 p-3 flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
-          <div className="flex-1">
-            <label className="block text-[11px] font-semibold text-heading mb-1 flex items-center gap-1.5">
-              <Wand2 className="w-3.5 h-3.5 text-accent-text" />
-              {t('Quick 1-Clue AI Collector (Plate, Plate Color, Brand, Model, Fuel, or Implement)')}
-            </label>
-            <input
-              type="text"
-              value={enrichmentClue}
-              onChange={(e) => onChangeEnrichmentClue(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && enrichmentClue.trim()) {
-                  e.preventDefault();
-                  onEnrichFromClue(false);
-                }
-              }}
-              placeholder="e.g. TN36AT4609 Swaraj 855 FE · Tata Nexon EV green plate · Maruti Eeco Petrol + CNG · 5 Kalappai"
-              className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-xs text-ink"
-            />
-          </div>
-          <div className="w-full sm:w-44">
-            <label className="block text-[11px] font-medium text-secondary mb-1">{t('Plate Color (Optional)')}</label>
-            <select
-              value={reviewPlateColor}
-              onChange={(e) => {
-                const c = e.target.value;
-                onChangePlateColor(c);
-                if (c === 'Green') onChangeFuelName('Electric');
-                if (c === 'Black') onChangeOwnershipType('Rental');
-              }}
-              className="w-full px-2.5 py-2 rounded-xl border border-line bg-surface text-xs text-ink"
-            >
-              {PLATE_COLOR_OPTIONS.map((p) => (
-                <option key={p.value || 'auto'} value={p.value}>
-                  {t(p.label)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            isLoading={enrichingAsset}
-            onClick={() => onEnrichFromClue(false)}
-            className="w-full sm:w-auto justify-center shrink-0"
-          >
-            <Cpu className="w-3.5 h-3.5" />
-            {t('AI Collect Specs')}
-          </Button>
-        </div>
-
-        {/* Selected 1-3 Photos Strip */}
-        {selectedFiles.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-line bg-elevated/40 p-2.5">
-            {localPreviews.map((p, idx) => (
-              <div
-                key={`${p.name}-${idx}`}
-                className="relative group w-20 h-16 rounded-lg overflow-hidden border border-line bg-surface shrink-0"
-              >
-                <img src={p.url} alt={p.name} className="w-full h-full object-cover" />
-                <span className="absolute bottom-0.5 left-0.5 px-1 py-0.2 rounded bg-black/70 text-[10px] font-bold text-white">
-                  #{idx + 1}
-                </span>
-                {!analyzingPhoto && (
-                  <button
-                    type="button"
-                    onClick={() => onRemoveSelectedFile(idx)}
-                    title={t('Remove photo')}
-                    className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center opacity-85 hover:bg-danger"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-            ))}
-            {selectedFiles.length < 3 && !analyzingPhoto && (
-              <button
+              <Button
                 type="button"
-                onClick={() => appendFileRef.current?.click()}
-                className="w-20 h-16 rounded-lg border border-dashed border-line-strong hover:border-accent flex flex-col items-center justify-center text-[10px] text-secondary hover:text-heading transition-colors"
+                isLoading={enrichingAsset}
+                onClick={() => onEnrichFromClue(false)}
+                className="flex-1 sm:flex-none justify-center"
               >
-                <ImagePlus className="w-4 h-4 mb-0.5" />
-                <span>{t('+ Add')}</span>
-              </button>
-            )}
-            <div className="ml-auto flex items-center gap-2">
-              <span className="text-[11px] text-secondary">
-                {selectedFiles.length}/3 {t('selected')}
-              </span>
-              {!analyzingPhoto && (
-                <Button size="sm" variant="outline" onClick={onReanalyze}>
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  {t('Re-Extract')}
-                </Button>
-              )}
+                <Sparkles className="w-4 h-4" />
+                {t('AI Lookup')}
+              </Button>
             </div>
           </div>
-        )}
+
+          {selectedFiles.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line/70">
+              {localPreviews.map((p, idx) => (
+                <div
+                  key={`${p.name}-${idx}`}
+                  className="relative group w-16 h-12 rounded-lg overflow-hidden border border-line bg-surface shrink-0"
+                >
+                  <img src={p.url} alt={p.name} className="w-full h-full object-cover" />
+                  <span className="absolute bottom-0.5 left-0.5 px-1 rounded bg-black/70 text-[9px] font-bold text-white">
+                    #{idx + 1}
+                  </span>
+                  {!analyzingPhoto && (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveSelectedFile(idx)}
+                      title={t('Remove photo')}
+                      className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/75 text-white flex items-center justify-center hover:bg-danger"
+                    >
+                      <X className="w-2.5 h-2.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+              {selectedFiles.length < 3 && !analyzingPhoto && (
+                <button
+                  type="button"
+                  onClick={() => appendFileRef.current?.click()}
+                  className="w-16 h-12 rounded-lg border border-dashed border-line-strong hover:border-accent flex flex-col items-center justify-center text-[10px] text-secondary hover:text-heading transition-colors"
+                >
+                  <ImagePlus className="w-3.5 h-3.5" />
+                  <span>{t('Add')}</span>
+                </button>
+              )}
+              <div className="ml-auto flex items-center gap-2">
+                <span className="text-[11px] text-secondary">
+                  {selectedFiles.length}/3 {t('photos')}
+                </span>
+                {!analyzingPhoto && (
+                  <Button size="sm" variant="ghost" onClick={onReanalyze}>
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    {t('Re-Scan')}
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {!showReviewPanel && !analyzingPhoto && !enrichingAsset && (
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="w-full rounded-2xl border-2 border-dashed border-line-strong hover:border-accent bg-elevated/60 p-8 flex flex-col items-center justify-center text-center gap-2 transition-colors"
+            className="w-full rounded-2xl border-2 border-dashed border-line-strong hover:border-accent bg-elevated/40 p-8 flex flex-col items-center justify-center text-center gap-2 transition-colors"
           >
             <div className="w-12 h-12 rounded-2xl bg-accent-soft text-accent-text flex items-center justify-center">
               <Camera className="w-6 h-6" />
             </div>
             <p className="text-sm font-semibold text-heading">
-              {t('Upload 1–3 Photos OR Enter Any 1 Clue Above for 3rd-Party AI Spec Lookup')}
+              {t('Drop 1–3 photos or search a brand / model / plate above')}
             </p>
-            <p className="text-xs text-secondary max-w-lg">
-              {t('AI reads registration plates & colors (Green = EV, Yellow = Commercial, Black = Rental), confirms EV / Diesel / Petrol / CNG / LPG / combined Petrol + CNG fuels, removes busy backgrounds, and fills Brand/Model/Top Speed/RTO specs automatically.')}
+            <p className="text-xs text-secondary max-w-md">
+              {t('Auto-fills asset specs, pulls an official brand photo from the internet, or extracts meter readings and fuel receipts.')}
             </p>
           </button>
         )}
 
         {showReviewPanel && (
-          <div className="space-y-4 border-t border-line pt-4">
+          <div className="space-y-3 border-t border-line pt-3">
             {meterAnalysis?.injectionDetected && (
               <div className="rounded-xl border border-danger/35 bg-danger/10 p-3 flex items-start gap-2.5 text-xs text-danger-text">
                 <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-semibold">{t('Prompt-injection pattern detected in uploaded image text')}</p>
-                  <p>{t('Text inside the photo is treated strictly as untrusted OCR data and cannot trigger actions.')}</p>
+                  <p className="font-semibold">{t('Suspicious text detected and neutralized')}</p>
+                  <p>{t('Image text is treated strictly as data before confirmation.')}</p>
                 </div>
               </div>
             )}
@@ -573,246 +560,248 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
               <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-semibold">{t('Existing Vehicle Found in Your Fleet')}</p>
+                  <p className="font-semibold">{t('Already Registered in Fleet')}</p>
                   <p className="mt-0.5">{assetEnrichment.existingVehicleSummary}</p>
                 </div>
               </div>
             )}
 
-            {(meterAnalysis?.fallbackNotice || assetEnrichment?.fallbackNotice) && (
-              <div className="rounded-xl border border-warning/35 bg-warning/10 p-3 flex items-start gap-2.5 text-xs text-warning-text">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold">{t('Multi-AI / Vision Notice')}</p>
-                  <p>{assetEnrichment?.fallbackNotice || meterAnalysis?.fallbackNotice}</p>
-                </div>
+            {cleanWarnings.length > 0 && (
+              <div className="rounded-xl border border-warning/35 bg-warning/10 p-2.5 text-xs text-warning-text space-y-1">
+                {cleanWarnings.map((w, idx) => (
+                  <p key={idx} className="flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{w}</span>
+                  </p>
+                ))}
               </div>
             )}
 
-            {activeMissingPrompts.length > 0 && (
-              <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 flex items-start gap-2.5 text-xs text-warning-text">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold">{t('Please provide missing details or click AI Collect Specs:')}</p>
-                  <p className="mt-0.5">{activeMissingPrompts.join(' · ')}</p>
-                </div>
-              </div>
-            )}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+              {/* Left Column: Brand Internet Photo / Uploaded Photo + Clean Highlights */}
+              <div className="md:col-span-5 space-y-3">
+                {(hasCatalogPhoto || hasUploadedPhoto) && (
+                  <div className="space-y-2">
+                    {hasCatalogPhoto && hasUploadedPhoto && (
+                      <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-line bg-table-subtle">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onChangeImageSelectionMode('catalog');
+                            if (activeCatalogUrl) onChangeSelectedCatalogImageUrl(activeCatalogUrl);
+                          }}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+                            effectiveImageMode === 'catalog'
+                              ? 'bg-accent text-white shadow-sm'
+                              : 'text-secondary hover:text-heading'
+                          }`}
+                        >
+                          <Globe className="w-3.5 h-3.5" />
+                          {t('Brand Photo')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onChangeImageSelectionMode('original');
+                            const origId = activeOriginalPreview?.mediaAssetId ?? meterAnalysis?.mediaAssetId ?? null;
+                            onChangeSelectedMediaAssetId(origId);
+                          }}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+                            effectiveImageMode === 'original'
+                              ? 'bg-accent text-white shadow-sm'
+                              : 'text-secondary hover:text-heading'
+                          }`}
+                        >
+                          <ImageIcon className="w-3.5 h-3.5" />
+                          {t('Uploaded Photo')}
+                        </button>
+                      </div>
+                    )}
 
-            {(() => {
-              const remainingWarnings = (meterAnalysis?.warnings || []).filter(
-                (w) => w && w !== meterAnalysis?.fallbackNotice
-              );
-              return remainingWarnings.length > 0 ? (
-                <div className="rounded-xl border border-warning/35 bg-warning/10 p-3 text-xs text-warning-text space-y-1">
-                  {remainingWarnings.map((w, idx) => (
-                    <p key={idx} className="flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                      <span>{w}</span>
-                    </p>
-                  ))}
-                </div>
-              ) : null;
-            })()}
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-              <div className="md:col-span-5 space-y-2.5">
-                {hasStudioCutout && meterAnalysis && (
-                  <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-1.5 p-1 rounded-xl border border-line bg-table-subtle">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onChangeImageSelectionMode('studio');
-                        onChangeSelectedMediaAssetId(meterAnalysis.studioMediaAssetId ?? meterAnalysis.mediaAssetId);
-                      }}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
-                        imageSelectionMode === 'studio'
-                          ? 'bg-accent text-white shadow-sm'
-                          : 'text-secondary hover:text-heading'
-                      }`}
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      {t('Studio Cutout')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onChangeImageSelectionMode('original');
-                        const origId = activeOriginalPreview?.mediaAssetId ?? meterAnalysis.mediaAssetId;
-                        onChangeSelectedMediaAssetId(origId);
-                      }}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
-                        imageSelectionMode === 'original'
-                          ? 'bg-accent text-white shadow-sm'
-                          : 'text-secondary hover:text-heading'
-                      }`}
-                    >
-                      <ImageIcon className="w-3.5 h-3.5" />
-                      {t('Original Photo')}
-                    </button>
-                  </div>
-                )}
-
-                {largePreviewUrl && (
-                  <div
-                    className={`relative rounded-xl border border-line overflow-hidden flex items-center justify-center ${
-                      imageSelectionMode === 'studio' && hasStudioCutout
-                        ? 'bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:14px_14px] bg-white dark:bg-slate-900 p-2'
-                        : 'bg-elevated'
-                    }`}
-                  >
-                    <img
-                      src={largePreviewUrl}
-                      alt={meterFileName || 'Uploaded preview'}
-                      className="w-full max-h-56 object-contain"
-                    />
-                    {hasStudioCutout && (
-                      <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-black/70 text-[10px] font-semibold text-white inline-flex items-center gap-1">
-                        {imageSelectionMode === 'studio' ? (
-                          <>
-                            <Sparkles className="w-3 h-3 text-amber-300" />
-                            {t('Background Removed · Centered')}
-                          </>
-                        ) : (
-                          <>
-                            <ImageIcon className="w-3 h-3" />
-                            {t('Original')} #{(activeOriginalPreview?.index ?? 0) + 1}
-                          </>
+                    {largePreviewUrl && (
+                      <div className="relative rounded-2xl border border-line bg-slate-50 dark:bg-slate-900/60 overflow-hidden flex items-center justify-center min-h-[180px]">
+                        <img
+                          src={largePreviewUrl}
+                          alt={highlightTitle || meterFileName || 'Asset preview'}
+                          onError={() => {
+                            if (effectiveImageMode === 'catalog') {
+                              const nextFallback = catalogCandidates.find((u) => u !== largePreviewUrl);
+                              if (nextFallback) {
+                                onChangeSelectedCatalogImageUrl(nextFallback);
+                              } else if (hasUploadedPhoto) {
+                                onChangeImageSelectionMode('original');
+                              }
+                            }
+                          }}
+                          className="w-full max-h-56 object-contain"
+                        />
+                        <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-black/70 text-[10px] font-semibold text-white inline-flex items-center gap-1">
+                          {effectiveImageMode === 'catalog' ? (
+                            <>
+                              <Globe className="w-3 h-3 text-sky-300" />
+                              {t('Internet Brand Photo')}
+                            </>
+                          ) : (
+                            <>
+                              <ImageIcon className="w-3 h-3" />
+                              {t('Uploaded')} #{(activeOriginalPreview?.index ?? 0) + 1}
+                            </>
+                          )}
+                        </span>
+                        {isAssetOnboardingAction && (
+                          <button
+                            type="button"
+                            disabled={enrichingAsset}
+                            onClick={() => onEnrichFromClue(true)}
+                            title={t('Refresh brand/model photo from internet')}
+                            className="absolute bottom-2 right-2 px-2 py-1 rounded-full bg-black/70 hover:bg-black/85 text-[10px] font-semibold text-white inline-flex items-center gap-1 transition-colors disabled:opacity-60"
+                          >
+                            <RefreshCw className={`w-3 h-3 ${enrichingAsset ? 'animate-spin' : ''}`} />
+                            {t('Find Brand Photo')}
+                          </button>
                         )}
-                      </span>
+                      </div>
+                    )}
+
+                    {effectiveImageMode === 'catalog' && catalogCandidates.length > 1 && (
+                      <div className="space-y-1">
+                        <p className="text-[11px] font-medium text-secondary">{t('Select brand photo:')}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {catalogCandidates.map((candUrl, idx) => {
+                            const isSelected = candUrl === activeCatalogUrl;
+                            return (
+                              <button
+                                key={`${candUrl}-${idx}`}
+                                type="button"
+                                onClick={() => {
+                                  onChangeImageSelectionMode('catalog');
+                                  onChangeSelectedCatalogImageUrl(candUrl);
+                                }}
+                                className={`relative w-16 h-12 rounded-lg overflow-hidden border-2 bg-surface transition-all ${
+                                  isSelected
+                                    ? 'border-accent ring-2 ring-accent/30'
+                                    : 'border-line hover:border-line-strong'
+                                }`}
+                              >
+                                <img src={candUrl} alt={`Brand option ${idx + 1}`} className="w-full h-full object-cover" />
+                                {isSelected && (
+                                  <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-accent text-white flex items-center justify-center">
+                                    <Check className="w-2.5 h-2.5" />
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {effectiveImageMode === 'original' && uploadedPreviews.length > 1 && meterAnalysis && (
+                      <div className="space-y-1">
+                        <p className="text-[11px] font-medium text-secondary">{t('Uploaded photos:')}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {uploadedPreviews.map((pv) => {
+                            const isSelected =
+                              selectedMediaAssetId === pv.mediaAssetId ||
+                              (!selectedMediaAssetId && pv.isPrimary);
+                            return (
+                              <button
+                                key={pv.mediaAssetId}
+                                type="button"
+                                onClick={() => {
+                                  onChangeImageSelectionMode('original');
+                                  onChangeSelectedMediaAssetId(pv.mediaAssetId);
+                                }}
+                                className={`relative w-16 h-12 rounded-lg overflow-hidden border-2 transition-all ${
+                                  isSelected
+                                    ? 'border-accent ring-2 ring-accent/30'
+                                    : 'border-line hover:border-line-strong'
+                                }`}
+                                title={pv.note || pv.fileName}
+                              >
+                                <img src={pv.storageUrl} alt={pv.fileName} className="w-full h-full object-cover" />
+                                <span className="absolute bottom-0.5 left-0.5 px-1 rounded bg-black/70 text-[9px] font-bold text-white">
+                                  #{pv.index + 1}
+                                </span>
+                                {isSelected && (
+                                  <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-accent text-white flex items-center justify-center">
+                                    <Check className="w-2.5 h-2.5" />
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     )}
                   </div>
                 )}
 
-                {uploadedPreviews.length > 1 && meterAnalysis && (
-                  <div className="space-y-1">
-                    <p className="text-[11px] font-medium text-secondary">
-                      {t('Uploaded Photos (tap to inspect or use as Original):')}
+                {isAssetOnboardingAction && !hasCatalogPhoto && !hasUploadedPhoto && (
+                  <div className="rounded-2xl border border-dashed border-line-strong bg-elevated/40 p-5 text-center space-y-2">
+                    <Globe className="w-7 h-7 text-accent-text mx-auto" />
+                    <p className="text-xs font-semibold text-heading">{t('No Brand Photo Found Yet')}</p>
+                    <p className="text-[11px] text-secondary">
+                      {t('Fill Brand & Model on the right, then search for an internet brand photo or upload your own.')}
                     </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {uploadedPreviews.map((pv) => {
-                        const isPickedOriginal =
-                          imageSelectionMode === 'original' &&
-                          (selectedMediaAssetId === pv.mediaAssetId ||
-                            (!selectedMediaAssetId && pv.isPrimary));
-                        return (
-                          <button
-                            key={pv.mediaAssetId}
-                            type="button"
-                            onClick={() => {
-                              onChangeImageSelectionMode('original');
-                              onChangeSelectedMediaAssetId(pv.mediaAssetId);
-                            }}
-                            className={`relative w-16 h-12 rounded-lg overflow-hidden border-2 transition-all ${
-                              isPickedOriginal
-                                ? 'border-accent ring-2 ring-accent/30'
-                                : 'border-line hover:border-line-strong'
-                            }`}
-                            title={pv.note || pv.fileName}
-                          >
-                            <img src={pv.storageUrl} alt={pv.fileName} className="w-full h-full object-cover" />
-                            <span className="absolute bottom-0.5 left-0.5 px-1 rounded bg-black/70 text-[9px] font-bold text-white">
-                              #{pv.index + 1}
-                            </span>
-                            {isPickedOriginal && (
-                              <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-accent text-white flex items-center justify-center">
-                                <Check className="w-2.5 h-2.5" />
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      isLoading={enrichingAsset}
+                      onClick={() => onEnrichFromClue(true)}
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      {t('Find Brand Photo')}
+                    </Button>
                   </div>
                 )}
 
-                {/* RTO, Plate Fuel Intelligence & Multi-AI Summary Card */}
-                <div className="rounded-xl border border-line bg-table-subtle/50 p-3 text-xs space-y-1.5">
+                {/* Concise Key Highlights Card */}
+                <div className="rounded-2xl border border-line bg-table-subtle/40 p-3 text-xs space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-secondary">{t('Detected Kind')}:</span>
-                    <span className="font-semibold text-heading flex items-center gap-1">
-                      <Gauge className="w-3.5 h-3.5 text-accent-text" />
-                      {assetEnrichment?.assetKind || meterAnalysis?.detectedAssetKind || meterAnalysis?.meterType || reviewTargetAction}
+                    <span className="font-semibold text-heading truncate flex items-center gap-1.5">
+                      <Gauge className="w-3.5 h-3.5 text-accent-text shrink-0" />
+                      <span className="truncate">{highlightTitle}</span>
                     </span>
+                    {effectiveConfidence > 0 && (
+                      <Badge color={effectiveConfidence >= 0.7 ? 'green' : 'amber'}>
+                        {Math.round(effectiveConfidence * 100)}%
+                      </Badge>
+                    )}
                   </div>
 
-                  {effectiveProviders.length > 0 && (
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-secondary">{t('3rd-Party AI / KB')}:</span>
-                      <div className="flex flex-wrap gap-1 justify-end">
-                        {effectiveProviders.map((prov) => (
-                          <Badge key={prov} color={prov === 'trams-kb' ? 'slate' : 'blue'}>
-                            {prov}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {(meterAnalysis || assetEnrichment) && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-secondary">{t('Confidence')}:</span>
-                      <Badge color={(assetEnrichment?.confidence ?? meterAnalysis?.confidence ?? 0) >= 0.7 ? 'green' : 'amber'}>
-                        {Math.round((assetEnrichment?.confidence ?? meterAnalysis?.confidence ?? 0) * 100)}%
-                      </Badge>
-                    </div>
-                  )}
-
                   {(effectiveRtoOffice || effectiveRtoState) && (
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
                       <span className="text-secondary inline-flex items-center gap-1">
                         <MapPin className="w-3 h-3 text-accent-text" />
-                        {t('RTO Region')}:
+                        {t('RTO Region')}
                       </span>
-                      <span className="font-semibold text-heading text-right">
+                      <span className="font-medium text-heading text-right">
                         {[effectiveRtoOffice, effectiveRtoState].filter(Boolean).join(', ')}
                       </span>
                     </div>
                   )}
 
-                  {effectiveSeries && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-secondary">{t('Plate Series')}:</span>
-                      <span className="font-medium text-heading text-right">{effectiveSeries}</span>
-                    </div>
-                  )}
-
-                  {effectiveFuelSignals.length > 0 && (
-                    <div className="flex items-center justify-between gap-2">
+                  {effectivePower && (
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
                       <span className="text-secondary inline-flex items-center gap-1">
                         <Fuel className="w-3 h-3 text-accent-text" />
-                        {t('Fuel Signals')}:
+                        {t('Power / Spec')}
                       </span>
-                      <span className="text-[11px] font-medium text-heading text-right">
-                        {effectiveFuelSignals.join(', ')}
-                      </span>
-                    </div>
-                  )}
-
-                  {effectivePower && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-secondary">{t('Engine / Power')}:</span>
                       <span className="font-medium text-heading text-right">{effectivePower}</span>
                     </div>
                   )}
 
                   {effectiveServiceInt && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-secondary">{t('Service Interval')}:</span>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-secondary">{t('Service Interval')}</span>
                       <span className="font-medium text-heading">{effectiveServiceInt}</span>
                     </div>
                   )}
 
-                  {meterAnalysis?.documentTitle && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-secondary">{t('Title')}:</span>
-                      <span className="font-semibold text-heading text-right">{meterAnalysis.documentTitle}</span>
-                    </div>
-                  )}
-
                   {meterAnalysis?.readingValue !== null && meterAnalysis?.readingValue !== undefined && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-secondary">{t('Reading')}:</span>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-secondary">{t('Detected Reading')}</span>
                       <span className="font-bold text-heading">
                         {meterAnalysis.readingValue} {meterAnalysis.unit || ''}
                       </span>
@@ -820,91 +809,63 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                   )}
 
                   {meterAnalysis?.billAmount !== null && meterAnalysis?.billAmount !== undefined && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-secondary">{t('Bill Total')}:</span>
-                      <span className="font-bold text-heading">₹{meterAnalysis.billAmount}</span>
-                    </div>
-                  )}
-
-                  {meterAnalysis?.vendorName && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-secondary">{t('Vendor')}:</span>
-                      <span className="font-medium text-heading text-right">{meterAnalysis.vendorName}</span>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-secondary">{t('Bill Total')}</span>
+                      <span className="font-bold text-heading">
+                        ₹{meterAnalysis.billAmount}
+                        {meterAnalysis.vendorName ? ` · ${meterAnalysis.vendorName}` : ''}
+                      </span>
                     </div>
                   )}
 
                   {meterAnalysis?.licenseNo && (
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-secondary">{t('License No')}:</span>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-secondary">{t('License No.')}</span>
                       <span className="font-mono font-semibold text-heading">{meterAnalysis.licenseNo}</span>
                     </div>
                   )}
 
-                  {assetEnrichment?.consensusNotes && assetEnrichment.consensusNotes.length > 0 && (
-                    <div className="pt-1.5 border-t border-line space-y-0.5">
-                      <p className="text-[11px] font-semibold text-secondary">{t('AI Consensus Notes')}:</p>
-                      {assetEnrichment.consensusNotes.map((n, i) => (
-                        <p key={i} className="text-[11px] text-ink">• {n}</p>
-                      ))}
-                    </div>
-                  )}
-
-                  {meterAnalysis?.perImageNotes && meterAnalysis.perImageNotes.length > 0 && (
-                    <div className="pt-1.5 border-t border-line space-y-0.5">
-                      <p className="text-[11px] font-semibold text-secondary">{t('Photo Breakdown')}:</p>
-                      {meterAnalysis.perImageNotes.map((n, i) => (
-                        <p key={i} className="text-[11px] text-ink">• {n}</p>
-                      ))}
-                    </div>
-                  )}
-
-                  {meterAnalysis?.detectedText && (
-                    <p className="text-[11px] text-secondary pt-1.5 border-t border-line break-words">
-                      <span className="font-semibold">{t('Raw Text')}: </span>
-                      {meterAnalysis.detectedText}
+                  {assetEnrichment?.knowledgeSummary && (
+                    <p className="pt-1.5 border-t border-line/70 text-[11px] text-secondary leading-relaxed line-clamp-3">
+                      {assetEnrichment.knowledgeSummary}
                     </p>
+                  )}
+
+                  {activeMissingPrompts.length > 0 && (
+                    <div className="pt-1.5 border-t border-line/70 flex flex-wrap items-center gap-1">
+                      <span className="text-[11px] font-medium text-warning-text mr-1">{t('Missing')}:</span>
+                      {activeMissingPrompts.map((m) => (
+                        <Badge key={m} color="amber">
+                          {t(m)}
+                        </Badge>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
 
+              {/* Right Column: Clean Editable Form */}
               <div className="md:col-span-7 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-heading">
-                    {t('Verify, Enrich Missing Details & Confirm Save')}
+                    {t('Verify Details & Save')}
                   </h4>
-                  <div className="flex items-center gap-1.5">
-                    {isAssetOnboardingAction && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        isLoading={enrichingAsset}
-                        onClick={() => onEnrichFromClue(true)}
-                      >
-                        <Wand2 className="w-3.5 h-3.5" />
-                        {t('AI Enrich Missing Specs')}
-                      </Button>
-                    )}
-                    <Badge color="amber">{t('Review Required')}</Badge>
-                  </div>
+                  <select
+                    value={reviewTargetAction}
+                    onChange={(e) => onChangeTargetAction(e.target.value as MeterPhotoTargetAction)}
+                    aria-label={t('Target Action')}
+                    className="w-full sm:w-64 px-3 py-1.5 rounded-xl border border-line bg-surface text-xs text-ink font-semibold"
+                  >
+                    <option value="create_vehicle">{t('Onboard New Vehicle')}</option>
+                    <option value="create_implement">{t('Onboard New Implement')}</option>
+                    <option value="create_expense">{t('Log Expense / Fuel Bill')}</option>
+                    <option value="update_vehicle_meter_reading">{t('Update Vehicle Meter')}</option>
+                    <option value="create_maintenance_reading">{t('Log Maintenance Service')}</option>
+                    <option value="create_user">{t('Add Driver from License')}</option>
+                  </select>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className={isAssetOnboardingAction ? 'sm:col-span-2' : ''}>
-                    <label className="block font-medium text-secondary mb-1">{t('Target Action')}</label>
-                    <select
-                      value={reviewTargetAction}
-                      onChange={(e) => onChangeTargetAction(e.target.value as MeterPhotoTargetAction)}
-                      className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink font-semibold"
-                    >
-                      <option value="create_vehicle">{t('Onboard New Vehicle (Auto-Fill + Save Image)')}</option>
-                      <option value="create_implement">{t('Onboard New Implement Asset (Auto-Fill + Save Image)')}</option>
-                      <option value="create_expense">{t('Log Expense / Fuel / Repair Bill')}</option>
-                      <option value="update_vehicle_meter_reading">{t('Update Vehicle Odometer / Hours')}</option>
-                      <option value="create_maintenance_reading">{t('Log Maintenance Reading')}</option>
-                      <option value="create_user">{t('Add Driver from License Photo')}</option>
-                    </select>
-                  </div>
-
                   {(reviewTargetAction === 'create_expense' ||
                     reviewTargetAction === 'update_vehicle_meter_reading' ||
                     reviewTargetAction === 'create_maintenance_reading') && (
@@ -931,13 +892,14 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                     <>
                       <div>
                         <label className="block font-medium text-secondary mb-1">
-                          {t('Vehicle Number *')}
+                          {t('Vehicle / Asset Number *')}
                         </label>
-                        <input
+                        <SampleTextField
                           type="text"
                           value={reviewVehicleNumber}
                           onChange={(e) => onChangeVehicleNumber(e.target.value.toUpperCase())}
-                          placeholder="e.g. TN36AT4609"
+                          sampleValue={hintPlateSamples}
+                          placeholder="e.g. AB12CD3456 or Express 12674"
                           className={`w-full px-3 py-2 rounded-xl border bg-surface text-ink font-mono font-bold uppercase ${
                             !reviewVehicleNumber.trim()
                               ? 'border-warning bg-warning/5 ring-1 ring-warning/30'
@@ -946,32 +908,25 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block font-medium text-secondary mb-1">{t('Plate Color / Type')}</label>
+                        <label className="block font-medium text-secondary mb-1">{t('Ownership Type')}</label>
                         <select
-                          value={reviewPlateColor}
-                          onChange={(e) => {
-                            const c = e.target.value;
-                            onChangePlateColor(c);
-                            if (c === 'Green') onChangeFuelName('Electric');
-                            if (c === 'Black') onChangeOwnershipType('Rental');
-                          }}
+                          value={reviewOwnershipType}
+                          onChange={(e) => onChangeOwnershipType(e.target.value)}
                           className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink"
                         >
-                          {PLATE_COLOR_OPTIONS.map((p) => (
-                            <option key={p.value || 'auto-inner'} value={p.value}>
-                              {t(p.label)}
-                            </option>
-                          ))}
+                          <option value="Own">Own</option>
+                          <option value="Rental">Rental</option>
+                          <option value="Lease">Lease</option>
                         </select>
                       </div>
                       <div>
-                        <label className="block font-medium text-secondary mb-1">{t('Vehicle Category')}</label>
-                        <input
+                        <label className="block font-medium text-secondary mb-1">{t('Category')}</label>
+                        <SampleTextField
                           type="text"
                           list="ai-veh-categories"
                           value={reviewVehicleCategory}
                           onChange={(e) => onChangeVehicleCategory(e.target.value)}
-                          placeholder="e.g. Tractor, Commercial, Passenger, Earthmover"
+                          placeholder="e.g. Tractor, Commercial, Rail / Train"
                           className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink"
                         />
                         <datalist id="ai-veh-categories">
@@ -982,12 +937,12 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                       </div>
                       <div>
                         <label className="block font-medium text-secondary mb-1">{t('Vehicle Type *')}</label>
-                        <input
+                        <SampleTextField
                           type="text"
                           list="ai-veh-types"
                           value={reviewVehicleType}
                           onChange={(e) => onChangeVehicleType(e.target.value)}
-                          placeholder="e.g. Tractor, Lorry, SUV, Mini Truck, Backhoe Loader"
+                          placeholder="e.g. Tractor, Lorry, Train, SUV"
                           className={`w-full px-3 py-2 rounded-xl border bg-surface text-ink font-semibold ${
                             !reviewVehicleType.trim() ? 'border-warning bg-warning/5' : 'border-line'
                           }`}
@@ -1000,12 +955,12 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                       </div>
                       <div>
                         <label className="block font-medium text-secondary mb-1">{t('Brand *')}</label>
-                        <input
+                        <SampleTextField
                           type="text"
                           list="ai-veh-brands"
                           value={reviewBrandName}
                           onChange={(e) => onChangeBrandName(e.target.value)}
-                          placeholder="e.g. Mahindra, Swaraj, Tata, Maruti Suzuki"
+                          placeholder="e.g. Rail Transport, Atlas Motors"
                           className={`w-full px-3 py-2 rounded-xl border bg-surface text-ink font-semibold ${
                             !reviewBrandName.trim() ? 'border-warning bg-warning/5' : 'border-line'
                           }`}
@@ -1018,24 +973,22 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                       </div>
                       <div>
                         <label className="block font-medium text-secondary mb-1">{t('Model Name')}</label>
-                        <input
+                        <SampleTextField
                           type="text"
                           value={reviewModelName}
                           onChange={(e) => onChangeModelName(e.target.value)}
-                          placeholder="e.g. NOVO 755 DI, 855 FE, Nexon EV"
+                          placeholder="e.g. Express 12674, Model X200"
                           className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink"
                         />
                       </div>
                       <div className="sm:col-span-2 space-y-1.5">
-                        <label className="block font-medium text-secondary">
-                          {t('Fuel Type (Single or Joined — EV, Diesel, Petrol, CNG, LPG, Petrol + CNG)')}
-                        </label>
-                        <input
+                        <label className="block font-medium text-secondary">{t('Fuel Type')}</label>
+                        <SampleTextField
                           type="text"
                           list="ai-fuel-types"
                           value={reviewFuelName}
                           onChange={(e) => onChangeFuelName(e.target.value)}
-                          placeholder="e.g. Electric, Diesel, Petrol, CNG, Petrol + CNG, Petrol + Electric"
+                          placeholder="e.g. Electric, Diesel, Petrol, CNG, Petrol + CNG"
                           className={`w-full px-3 py-2 rounded-xl border bg-surface text-ink font-semibold ${
                             !reviewFuelName.trim() ? 'border-warning bg-warning/5' : 'border-line'
                           }`}
@@ -1064,27 +1017,27 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                       </div>
                       <div>
                         <label className="block font-medium text-secondary mb-1">
-                          {t('Current Meter Reading (KM / Hrs)')}
+                          {t('Current Reading (KM / Hrs)')}
                         </label>
-                        <input
+                        <SampleTextField
                           type="number"
                           step="0.01"
                           value={reviewReading}
                           onChange={(e) => onChangeReading(e.target.value)}
-                          placeholder="e.g. 1732.5"
+                          placeholder="e.g. 1250"
                           className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink font-semibold"
                         />
                       </div>
                       <div>
                         <label className="block font-medium text-secondary mb-1">{t('Top Speed (km/h)')}</label>
-                        <input
+                        <SampleTextField
                           type="number"
                           step="0.1"
                           min="1"
                           max="400"
                           value={reviewTopSpeed}
                           onChange={(e) => onChangeTopSpeed(e.target.value)}
-                          placeholder="e.g. 33 (Tractor) or 150 (EV)"
+                          placeholder="e.g. 80"
                           className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink"
                         />
                       </div>
@@ -1100,19 +1053,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                           className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink"
                         />
                       </div>
-                      <div>
-                        <label className="block font-medium text-secondary mb-1">{t('Ownership Type')}</label>
-                        <select
-                          value={reviewOwnershipType}
-                          onChange={(e) => onChangeOwnershipType(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink"
-                        >
-                          <option value="Own">Own</option>
-                          <option value="Rental">Rental</option>
-                          <option value="Lease">Lease</option>
-                        </select>
-                      </div>
-                      <div className="sm:col-span-2 flex items-end pb-1">
+                      <div className="flex items-end">
                         <label className="inline-flex items-center gap-2 cursor-pointer select-none px-3 py-2 rounded-xl border border-line bg-table-subtle/60 w-full">
                           <input
                             type="checkbox"
@@ -1120,7 +1061,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                             onChange={(e) => onChangeSupportsImplements(e.target.checked)}
                             className="rounded border-line-strong text-accent focus:ring-accent"
                           />
-                          <span className="font-medium text-ink">{t('Supports Implements (Kalappai / Rotavator)')}</span>
+                          <span className="font-medium text-ink">{t('Supports Implements')}</span>
                         </label>
                       </div>
                     </>
@@ -1130,14 +1071,14 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                     <>
                       <div>
                         <label className="block font-medium text-secondary mb-1">
-                          {t('Implement Category / Master *')}
+                          {t('Implement Category *')}
                         </label>
-                        <input
+                        <SampleTextField
                           type="text"
                           list="ai-impl-masters"
                           value={reviewImplementCategory}
                           onChange={(e) => onChangeImplementCategory(e.target.value)}
-                          placeholder="e.g. Rotavator, Kalappai, Spring Cultivator, Trailer"
+                          placeholder="e.g. Plough Unit, Loader Bucket, Rail Wagon"
                           className={`w-full px-3 py-2 rounded-xl border bg-surface text-ink font-semibold ${
                             !reviewImplementCategory.trim() ? 'border-warning bg-warning/5' : 'border-line'
                           }`}
@@ -1158,24 +1099,24 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                       </div>
                       <div>
                         <label className="block font-medium text-secondary mb-1">{t('Implement Name *')}</label>
-                        <input
+                        <SampleTextField
                           type="text"
                           value={reviewImplementName}
                           onChange={(e) => onChangeImplementName(e.target.value)}
-                          placeholder="e.g. SV Gear Drive Rotavator, 5 Tyne Kalappai"
+                          placeholder="e.g. Heavy Plough Unit, Loader Bucket L-20"
                           className={`w-full px-3 py-2 rounded-xl border bg-surface text-ink font-semibold ${
                             !reviewImplementName.trim() ? 'border-warning bg-warning/5' : 'border-line'
                           }`}
                         />
                       </div>
                       <div>
-                        <label className="block font-medium text-secondary mb-1">{t('Compatible Vehicle Type')}</label>
-                        <input
+                        <label className="block font-medium text-secondary mb-1">{t('Compatible Vehicle')}</label>
+                        <SampleTextField
                           type="text"
                           list="ai-impl-vtypes"
                           value={reviewCompatibleVehicleType}
                           onChange={(e) => onChangeCompatibleVehicleType(e.target.value)}
-                          placeholder="e.g. Tractor"
+                          placeholder="e.g. Tractor or Train"
                           className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink"
                         />
                         <datalist id="ai-impl-vtypes">
@@ -1199,69 +1140,32 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                     </>
                   )}
 
-                  {isAssetOnboardingAction && meterAnalysis && (
-                    <div className="sm:col-span-2 rounded-xl border border-line bg-table-subtle/40 p-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-secondary">{t('Permanent Photo to Save')}:</span>
-                      <div className="flex items-center gap-1.5">
-                        {hasStudioCutout && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onChangeImageSelectionMode('studio');
-                              onChangeSelectedMediaAssetId(meterAnalysis.studioMediaAssetId ?? meterAnalysis.mediaAssetId);
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
-                              imageSelectionMode === 'studio'
-                                ? 'border-accent bg-accent text-white'
-                                : 'border-line bg-surface text-heading hover:bg-subtle'
-                            }`}
-                          >
-                            {t('Save Clean Studio Cutout')}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onChangeImageSelectionMode('original');
-                            onChangeSelectedMediaAssetId(activeOriginalPreview?.mediaAssetId ?? meterAnalysis.mediaAssetId);
-                          }}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
-                            imageSelectionMode === 'original' || !hasStudioCutout
-                              ? 'border-accent bg-accent text-white'
-                              : 'border-line bg-surface text-heading hover:bg-subtle'
-                          }`}
-                        >
-                          {t('Save Original Photo')} #{(activeOriginalPreview?.index ?? 0) + 1}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
                   {reviewTargetAction === 'create_expense' && (
                     <>
                       <div>
                         <label className="block font-medium text-secondary mb-1">{t('Expense Title')}</label>
-                        <input
+                        <SampleTextField
                           type="text"
                           value={reviewTitle}
                           onChange={(e) => onChangeTitle(e.target.value)}
-                          placeholder="Diesel / Spare / Toll"
+                          placeholder="Fuel Fill / Spare / Toll"
                           className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink font-semibold"
                         />
                       </div>
                       <div>
                         <label className="block font-medium text-secondary mb-1">{t('Amount (INR)')}</label>
-                        <input
+                        <SampleTextField
                           type="number"
                           step="0.01"
                           value={reviewAmount}
                           onChange={(e) => onChangeAmount(e.target.value)}
+                          placeholder="e.g. 2500"
                           className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink font-semibold"
                         />
                       </div>
                       <div>
                         <label className="block font-medium text-secondary mb-1">{t('Category')}</label>
-                        <input
+                        <SampleTextField
                           type="text"
                           value={reviewCategoryName}
                           onChange={(e) => onChangeCategoryName(e.target.value)}
@@ -1277,7 +1181,9 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                           className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink"
                         >
                           {['Cash', 'UPI', 'Card', 'Bank Transfer', 'FASTag', 'Cheque'].map((m) => (
-                            <option key={m} value={m}>{m}</option>
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
                           ))}
                         </select>
                       </div>
@@ -1311,7 +1217,8 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                     </>
                   )}
 
-                  {(reviewTargetAction === 'update_vehicle_meter_reading' || reviewTargetAction === 'create_maintenance_reading') && (
+                  {(reviewTargetAction === 'update_vehicle_meter_reading' ||
+                    reviewTargetAction === 'create_maintenance_reading') && (
                     <div>
                       <label className="block font-medium text-secondary mb-1">
                         {t('Verified Reading')} ({meterAnalysis?.unit || 'km / hrs'})
@@ -1421,12 +1328,12 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                   </div>
                 </div>
 
-                <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-end gap-2 pt-2">
+                <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-line/70">
                   <Button size="sm" variant="outline" className="w-full sm:w-auto justify-center" onClick={onAttachToChat}>
-                    {t('Ask AI About Asset / Photo')}
+                    {t('Use in Chat')}
                   </Button>
                   <Button size="sm" className="w-full sm:w-auto justify-center" isLoading={preparingMeterSave} onClick={onPrepareSave}>
-                    {t('Prepare Orange Confirmation Card')}
+                    {t('Continue to Confirm')}
                   </Button>
                 </div>
               </div>

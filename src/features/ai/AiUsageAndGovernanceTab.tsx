@@ -4,16 +4,17 @@ import {
   CheckCircle2,
   Coins,
   Cpu,
+  Globe,
   MessageSquareHeart,
   RefreshCw,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { Badge, Button, Card } from '@/components/ui';
+import { Badge, Button, Card, SampleTextField } from '@/components/ui';
 import { useTranslation } from '@/hooks/useTranslation';
 import { aiService } from '@/services/ai.service';
 import { useToastStore } from '@/store';
-import type { AiAuditLogDto, AiFeedbackDto, AiKeepAliveStatusDto, AiUsageReportDto } from '@/types';
+import type { AiAuditLogDto, AiFeedbackDto, AiKeepAliveStatusDto, AiOpenDataSourceItemDto, AiUsageReportDto } from '@/types';
 import { extractErrorMessage } from '@/utils';
 
 interface AiUsageAndGovernanceTabProps {
@@ -64,6 +65,7 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
   const [feedbackList, setFeedbackList] = useState<AiFeedbackDto[]>([]);
   const [audits, setAudits] = useState<AiAuditLogDto[]>([]);
   const [keepAlive, setKeepAlive] = useState<AiKeepAliveStatusDto | null>(null);
+  const [openSources, setOpenSources] = useState<AiOpenDataSourceItemDto[]>([]);
   const [wakingAi, setWakingAi] = useState<boolean>(false);
   const [trainPrompt, setTrainPrompt] = useState<string>('');
   const [trainGuidance, setTrainGuidance] = useState<string>('');
@@ -74,15 +76,17 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
     setLoading(true);
     setError(null);
     try {
-      const [usageData, feedbackData, auditData, healthData] = await Promise.all([
+      const [usageData, feedbackData, auditData, healthData, openDataCatalog] = await Promise.all([
         canViewUsage ? aiService.getUsage(days) : Promise.resolve(null),
         aiService.listFeedback(),
         canViewAudit ? aiService.getAudits() : Promise.resolve([]),
         aiService.getHealthStatus().catch(() => null),
+        aiService.getOpenDataCatalog().catch(() => []),
       ]);
       setUsage(usageData);
       setFeedbackList(feedbackData);
       setAudits(auditData);
+      setOpenSources(openDataCatalog);
       if (healthData) setKeepAlive(healthData);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load AI usage and governance logs.'));
@@ -267,6 +271,34 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
         </Card>
       )}
 
+      {openSources.length > 0 && (
+        <Card
+          title="Live Open-Source Data APIs (0 LLM Tokens)"
+          subtitle="Zero-key public APIs integrated directly into TRAMS AI for weather, routing, PIN verification, VIN specs, knowledge, FX & holidays"
+          icon={<Globe className="w-4 h-4 text-accent-text" />}
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            {openSources.map((src) => (
+              <div
+                key={src.source_id}
+                className="rounded-xl border border-line bg-table-subtle/40 p-3 flex flex-col justify-between gap-2"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-start justify-between gap-1.5">
+                    <p className="font-semibold text-heading leading-snug">{src.name}</p>
+                    <Badge color="green">{src.category}</Badge>
+                  </div>
+                  <p className="text-secondary text-[11px] leading-relaxed">{src.benefit}</p>
+                </div>
+                <p className="text-[10px] font-mono text-accent-text bg-accent-soft/40 rounded-lg px-2 py-1 truncate" title={src.example_prompt}>
+                  {src.example_prompt}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {canViewUsage && usage && (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -372,11 +404,11 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
                 <label className="block text-xs font-medium text-secondary mb-1">
                   {t('When user says / types (example phrase)')}
                 </label>
-                <input
+                <SampleTextField
                   type="text"
                   value={trainPrompt}
                   onChange={(e) => setTrainPrompt(e.target.value)}
-                  placeholder="e.g. TN56 ku diesel podu"
+                  placeholder="e.g. log fuel 2500 for Express 12674"
                   className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-xs text-heading"
                 />
               </div>
@@ -384,11 +416,11 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
                 <label className="block text-xs font-medium text-secondary mb-1">
                   {t('How TRAMS AI should enter / resolve it')}
                 </label>
-                <input
+                <SampleTextField
                   type="text"
                   value={trainGuidance}
                   onChange={(e) => setTrainGuidance(e.target.value)}
-                  placeholder="e.g. Map TN56 to TN 56 1234 under Fuel category (IndianOil)"
+                  placeholder="e.g. Map Express 12674 under Fuel category (City Pump)"
                   className="w-full px-3 py-2 rounded-lg border border-line bg-canvas text-xs text-heading"
                 />
               </div>

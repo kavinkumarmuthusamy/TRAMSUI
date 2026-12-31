@@ -854,7 +854,7 @@ export const FinancialsPage: React.FC = () => {
               required: true,
               maxLength: 11,
               autoCapitalize: 'characters',
-              placeholder: 'e.g. SBIN0001234',
+              placeholder: 'e.g. ABCD0001234',
               formatOnChange: (v) => formatUpperCodeInput(v, false).slice(0, 11),
               validate: validateIfscCode,
               onAsyncEffect: async (nextValue) => {
@@ -879,9 +879,9 @@ export const FinancialsPage: React.FC = () => {
                 }
               },
             },
-            { name: 'bankName', label: 'Bank Name', type: 'text', required: true, maxLength: 100, placeholder: 'e.g. State Bank of India' },
-            { name: 'branchName', label: 'Branch Name', type: 'text', required: true, maxLength: 100, placeholder: 'e.g. Anna Nagar' },
-            { name: 'mobileNumber', label: 'Linked Mobile', type: 'tel', required: true, maxLength: 10, placeholder: 'e.g. 9876543210' },
+            { name: 'bankName', label: 'Bank Name', type: 'text', required: true, maxLength: 100, placeholder: 'e.g. National Bank' },
+            { name: 'branchName', label: 'Branch Name', type: 'text', required: true, maxLength: 100, placeholder: 'e.g. Central Branch' },
+            { name: 'mobileNumber', label: 'Linked Mobile', type: 'tel', required: true, maxLength: 10, placeholder: 'e.g. 9000000001' },
           ]}
         />
       )}
