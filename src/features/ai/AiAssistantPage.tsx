@@ -3,7 +3,6 @@ import {
   BarChart3,
   BookmarkCheck,
   Camera,
-  Globe,
   Maximize2,
   MessageSquare,
   MessageSquarePlus,
@@ -71,11 +70,9 @@ import { AiProposalCard } from './AiProposalCard';
 import { AiUsageAndGovernanceTab } from './AiUsageAndGovernanceTab';
 import { AiVoiceOverlay, type VoiceOverlayPhase } from './AiVoiceOverlay';
 import {
-  VOICE_PRESET_OPTIONS,
   matchClarificationOptionByVoice,
   parseVoiceDecision,
   useAiVoiceSpeech,
-  type AiVoicePreset,
 } from './useAiVoiceAssistant';
 
 interface UiChatMessage extends AiMessageDto {
@@ -230,27 +227,38 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
   onExpandFullScreen,
   onCloseDrawer,
 }) => {
-  const { t } = useTranslation();
+  const { t, language: appLanguage } = useTranslation();
   const { user } = useAuth();
   const activeTenantId = useAuthStore((s) => s.activeTenantId);
   const { canAccessAny, canAction } = usePermissions();
   const toast = useToastStore();
 
-  const canViewUsageTab = canAccessAny(['ai_usage', 'audit_logs']) || canAction('ai_usage', 'View');
+  const isDeveloper = Boolean(
+    user?.isSystemUser &&
+      user?.isActive !== false &&
+      user?.roles?.some((r) => r.toLowerCase() === 'developer')
+  );
+  // Audit logs and AI usage metrics are strictly Developer-only
+  const canViewUsageTab = isDeveloper;
   const canModerateFeedback =
+    isDeveloper ||
     canAction('ai_usage', 'Edit') ||
     canAction('ai_usage', 'Create') ||
     Boolean(user?.roles?.some((r) => ['admin', 'owner', 'superadmin', 'developer'].includes(r.toLowerCase())));
-  const canViewAudit = canAccessAny(['ai_usage', 'audit_logs', 'data_audits']);
+  const canViewAudit = isDeveloper;
 
   const [activeTab, setActiveTab] = useState<'chat' | 'usage'>('chat');
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
   const [mobileHistoryOpen, setMobileHistoryOpen] = useState<boolean>(false);
 
-  // Providers & studio options
+  // Providers & studio options (language follows centralized app preference)
   const [providers, setProviders] = useState<AiProviderInfoDto[]>([]);
-  const [language, setLanguage] = useState<string>('tanglish');
+  const [language, setLanguage] = useState<string>(() => appLanguage || 'en');
   const [autoSpeak, setAutoSpeak] = useState<boolean>(true);
+
+  useEffect(() => {
+    setLanguage(appLanguage || 'en');
+  }, [appLanguage]);
 
   // Conversations & chat state
   const [conversations, setConversations] = useState<AiConversationDto[]>([]);
@@ -1814,100 +1822,50 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
           </div>
         </div>
 
-        {/* Right Controls */}
+        {/* Right Controls (language & photo upload live in global header and chat composer) */}
         <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
-          {activeTab === 'chat' && (
+          {activeTab === 'chat' && isTtsSupported && (
             <>
-              <label className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border border-line bg-input-bg text-[11px] font-semibold text-heading">
-                <Globe className="w-3.5 h-3.5 text-accent-text shrink-0" />
+              <button
+                type="button"
+                onClick={() => {
+                  if (autoSpeak) stopSpeaking();
+                  setAutoSpeak((p) => !p);
+                }}
+                title={autoSpeak ? t('Spoken replies enabled') : t('Spoken replies muted')}
+                className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
+                  autoSpeak
+                    ? 'bg-success/10 border-success/30 text-success-text'
+                    : 'bg-canvas border-line text-secondary'
+                }`}
+              >
+                {autoSpeak ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                {!compact && (
+                  <span className="hidden md:inline">{autoSpeak ? t('Voice On') : t('Voice Off')}</span>
+                )}
+              </button>
+
+              {!compact && (
                 <select
-                  aria-label={t('Language')}
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
-                  className="bg-input-bg text-heading focus:outline-none cursor-pointer max-w-[96px] sm:max-w-[135px]"
+                  aria-label={t('Assistant Voice')}
+                  value={selectedVoiceURI}
+                  onChange={(e) => {
+                    setSelectedVoiceURI(e.target.value);
+                    previewVoice(voiceLang, e.target.value, voicePreset);
+                  }}
+                  title={t('Change assistant voice')}
+                  className="hidden sm:inline-block max-w-[165px] px-2.5 py-1.5 rounded-xl border border-line bg-input-bg text-[11px] font-semibold text-heading focus:outline-none cursor-pointer"
                 >
-                  {LANGUAGE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value} className="bg-surface text-heading">
-                      {opt.label}
+                  <option value="auto" className="bg-surface text-heading">
+                    {t('Auto Voice')}
+                  </option>
+                  {availableVoices.map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI} className="bg-surface text-heading">
+                      {v.name} ({v.lang})
                     </option>
                   ))}
                 </select>
-              </label>
-
-              {isTtsSupported && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (autoSpeak) stopSpeaking();
-                      setAutoSpeak((p) => !p);
-                    }}
-                    title={autoSpeak ? t('Spoken replies enabled') : t('Spoken replies muted')}
-                    className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition-colors ${
-                      autoSpeak
-                        ? 'bg-success/10 border-success/30 text-success-text'
-                        : 'bg-canvas border-line text-secondary'
-                    }`}
-                  >
-                    {autoSpeak ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                    {!compact && (
-                      <span className="hidden md:inline">{autoSpeak ? t('Voice On') : t('Voice Off')}</span>
-                    )}
-                  </button>
-
-                  {!compact && (
-                    <>
-                      <select
-                        aria-label={t('Assistant Voice')}
-                        value={selectedVoiceURI}
-                        onChange={(e) => {
-                          setSelectedVoiceURI(e.target.value);
-                          previewVoice(voiceLang, e.target.value, voicePreset);
-                        }}
-                        title={t('Change assistant voice')}
-                        className="hidden sm:inline-block max-w-[140px] px-2.5 py-1.5 rounded-xl border border-line bg-input-bg text-[11px] font-semibold text-heading focus:outline-none cursor-pointer"
-                      >
-                        <option value="auto" className="bg-surface text-heading">
-                          {t('Auto Voice')}
-                        </option>
-                        {availableVoices.map((v) => (
-                          <option key={v.voiceURI} value={v.voiceURI} className="bg-surface text-heading">
-                            {v.name} ({v.lang})
-                          </option>
-                        ))}
-                      </select>
-
-                      <select
-                        aria-label={t('Voice Tone')}
-                        value={voicePreset}
-                        onChange={(e) => {
-                          const next = e.target.value as AiVoicePreset;
-                          setVoicePreset(next);
-                          previewVoice(voiceLang, selectedVoiceURI, next);
-                        }}
-                        title={t('Change voice tone / speed')}
-                        className="hidden lg:inline-block px-2.5 py-1.5 rounded-xl border border-line bg-input-bg text-[11px] font-semibold text-heading focus:outline-none cursor-pointer"
-                      >
-                        {VOICE_PRESET_OPTIONS.map((p) => (
-                          <option key={p.value} value={p.value} className="bg-surface text-heading">
-                            {t(p.label)}
-                          </option>
-                        ))}
-                      </select>
-                    </>
-                  )}
-                </>
               )}
-
-              <button
-                type="button"
-                onClick={() => setMeterModalOpen(true)}
-                title={t('Upload 1–3 Vehicle, Implement, Meter or Bill Photos')}
-                className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl border border-line bg-canvas hover:bg-subtle text-[11px] font-semibold text-heading transition-colors"
-              >
-                <Camera className="w-3.5 h-3.5 text-accent-text" />
-                {!compact && <span className="hidden sm:inline">{t('Photo OCR / Asset')}</span>}
-              </button>
             </>
           )}
 
