@@ -470,9 +470,9 @@ export const DashboardLayout: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen flex bg-canvas text-ink">
+    <div className="min-h-[100dvh] flex bg-canvas text-ink overflow-x-clip">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block shrink-0 sticky top-0 h-screen z-30">
+      <aside className="hidden lg:block shrink-0 sticky top-0 h-[100dvh] z-30">
         {renderSidebar(collapsed)}
       </aside>
 

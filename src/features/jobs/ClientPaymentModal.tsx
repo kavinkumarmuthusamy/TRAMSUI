@@ -696,14 +696,15 @@ export const ClientPaymentModal: React.FC<ClientPaymentModalProps> = ({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-line">
-          <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-2 border-t border-line">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={saving} className="w-full sm:w-auto">
             {t('Cancel')}
           </Button>
           <Button
             type="submit"
             isLoading={saving}
             disabled={!customerId || selectedJobs.length === 0}
+            className="w-full sm:w-auto"
           >
             {t('Submit Payment')}
           </Button>

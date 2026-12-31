@@ -1644,7 +1644,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
           className={
             compact
               ? 'relative flex flex-1 min-h-0 gap-2 overflow-hidden'
-              : 'relative flex gap-3 items-stretch h-[calc(100dvh-195px)] sm:h-[calc(100dvh-152px)] md:h-[calc(100dvh-140px)] min-h-[380px]'
+              : 'relative flex gap-3 items-stretch h-[calc(100dvh-180px)] sm:h-[calc(100dvh-152px)] md:h-[calc(100dvh-140px)] min-h-[280px] sm:min-h-[380px]'
           }
         >
           {/* Desktop Collapsible History Drawer */}
@@ -1771,7 +1771,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                     return (
                       <div key={msg.messageId} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
                         <div
-                          className={`max-w-[94%] sm:max-w-[84%] rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] shadow-sm ${
+                          className={`max-w-full sm:max-w-[84%] rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 text-sm leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere] shadow-sm ${
                             isUser
                               ? 'bg-accent text-accent-ink rounded-br-md'
                               : 'bg-elevated border border-line-strong/80 text-heading rounded-tl-md'
@@ -2046,13 +2046,13 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                   </div>
                 )}
 
-                <div className="flex items-center gap-1 sm:gap-2 rounded-full border border-input-border bg-input-bg px-1.5 sm:px-2.5 py-1 sm:py-1.5 shadow-card focus-within:ring-2 focus-within:ring-accent/40 focus-within:border-accent transition-all">
+                <div className="flex items-center gap-0.5 sm:gap-2 rounded-full border border-input-border bg-input-bg px-1.5 sm:px-2.5 py-1 sm:py-1.5 shadow-card focus-within:ring-2 focus-within:ring-accent/40 focus-within:border-accent transition-all">
                   <button
                     type="button"
                     onClick={() => setMeterModalOpen(true)}
                     disabled={analyzingPhoto}
                     title={t('Upload 1–3 Vehicle, Implement, Meter, Gauge or Receipt Photos')}
-                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-full hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading shrink-0 transition-colors"
+                    className="w-7 h-7 sm:w-9 sm:h-9 rounded-full hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading shrink-0 transition-colors"
                   >
                     <Camera className="w-4 h-4" />
                   </button>
@@ -2062,7 +2062,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                       type="button"
                       onClick={toggleDictateMic}
                       title={isDictating ? t('Stop dictation') : t('Dictate text into input box')}
-                      className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full inline-flex items-center justify-center shrink-0 transition-colors ${
+                      className={`w-7 h-7 sm:w-9 sm:h-9 rounded-full inline-flex items-center justify-center shrink-0 transition-colors ${
                         isDictating
                           ? 'bg-danger text-white animate-pulse'
                           : 'hover:bg-subtle text-secondary hover:text-heading'
@@ -2090,7 +2090,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                     type="button"
                     onClick={() => setShowQuickPrompts((s) => !s)}
                     title={t('Toggle quick prompt templates')}
-                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full inline-flex items-center justify-center shrink-0 transition-colors ${
+                    className={`hidden min-[380px]:inline-flex w-7 h-7 sm:w-8 sm:h-8 rounded-full items-center justify-center shrink-0 transition-colors ${
                       showQuickPrompts ? 'text-accent-text bg-accent-soft/60' : 'text-secondary hover:bg-subtle'
                     }`}
                   >
@@ -2101,7 +2101,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                     type="button"
                     onClick={openSiriVoiceStudio}
                     title={t('Open Siri / Gemini Live Voice Studio')}
-                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-full trams-siri-orb inline-flex items-center justify-center shrink-0 shadow-sm hover:scale-105 transition-transform"
+                    className="w-7 h-7 sm:w-9 sm:h-9 rounded-full trams-siri-orb inline-flex items-center justify-center shrink-0 shadow-sm hover:scale-105 transition-transform"
                   >
                     <Sparkles className="w-4 h-4 text-white" />
                   </button>
@@ -2110,7 +2110,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                     type="submit"
                     disabled={!inputText.trim() || sending}
                     aria-label={t('Send message')}
-                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-accent text-accent-ink hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center shrink-0 transition-colors"
+                    className="w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-accent text-accent-ink hover:bg-accent-hover disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center shrink-0 transition-colors"
                   >
                     <Send className="w-4 h-4" />
                   </button>

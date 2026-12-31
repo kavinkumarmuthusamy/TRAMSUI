@@ -249,7 +249,7 @@ export function SmokeLogin({
             <span className="h-px flex-1 bg-line" />
           </motion.div>
 
-          <motion.div {...rise(5)} className="grid grid-cols-2 gap-3">
+          <motion.div {...rise(5)} className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 sm:gap-3">
             <ProviderButton
               onClick={() => provider('apple')}
               busy={busy === 'apple'}

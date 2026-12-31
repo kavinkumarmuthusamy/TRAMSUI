@@ -1185,7 +1185,7 @@ export const ExpensesPage: React.FC = () => {
                           <div
                             role="radiogroup"
                             aria-label={t('Expense For')}
-                            className="grid grid-cols-2 gap-1.5 p-1 bg-subtle rounded-xl border border-line"
+                            className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-1.5 p-1 bg-subtle rounded-xl border border-line"
                           >
                             {(
                               [

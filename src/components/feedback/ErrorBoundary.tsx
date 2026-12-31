@@ -8,7 +8,7 @@ import { Button } from '../ui/Button';
 const ErrorFallbackView: React.FC<{ message: string; onReset: () => void }> = ({ message, onReset }) => {
   const { t } = useTranslation();
   return (
-    <div className="min-h-screen bg-canvas flex items-center justify-center p-4 sm:p-6">
+    <div className="min-h-[100dvh] bg-canvas flex items-center justify-center p-4 sm:p-6">
       <div className="max-w-md w-full bg-surface border border-line rounded-xl p-6 shadow-card text-center">
         <div className="w-12 h-12 rounded-xl bg-danger/10 text-danger-text flex items-center justify-center mx-auto mb-4">
           <AlertTriangle className="w-6 h-6" />

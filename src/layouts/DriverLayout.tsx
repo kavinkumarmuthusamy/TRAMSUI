@@ -18,7 +18,7 @@ export const DriverLayout: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-canvas text-ink">
+    <div className="min-h-[100dvh] flex flex-col bg-canvas text-ink overflow-x-clip">
       <header className="trams-sidebar-shell bg-sidebar text-sidebar-text border-b border-sidebar-border px-2.5 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-3 sticky top-0 z-20">
         <div className="flex items-center gap-2 min-w-0">
           <div className="group/brand flex items-center gap-2 px-2 py-1 rounded-xl bg-white/[0.06] border border-white/[0.12] backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] shrink-0">

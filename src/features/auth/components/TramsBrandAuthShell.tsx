@@ -190,7 +190,7 @@ const TramsInfoPopover: React.FC<{ t: (key: string) => string; reduce: boolean }
             animate={{ opacity: 1, x: 0 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, x: -4 }}
             transition={{ duration: reduce ? 0.1 : 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed left-3.5 right-3.5 top-[58px] z-[60] rounded-[14px] border border-line bg-surface p-3.5 text-left shadow-lg sm:absolute sm:left-full sm:right-auto sm:top-1/2 sm:ml-3 sm:mt-0 sm:w-[320px] sm:-translate-y-1/2"
+            className="fixed left-3.5 right-3.5 top-[58px] z-[60] max-h-[calc(100dvh-76px)] overflow-y-auto rounded-[14px] border border-line bg-surface p-3.5 text-left shadow-lg sm:absolute sm:left-full sm:right-auto sm:top-1/2 sm:ml-3 sm:mt-0 sm:w-[320px] sm:-translate-y-1/2"
           >
             {/* Subtle left caret arrow pointing cleanly to the info icon on sm+ */}
             <span
@@ -256,19 +256,19 @@ export const TramsAuthCardHeader: React.FC<TramsAuthCardHeaderProps> = ({
   badge,
   compact = false,
 }) => (
-  <div className={cn('flex items-center justify-between gap-3', compact ? 'mb-4' : 'mb-6')}>
-    <div className="flex min-w-0 items-center gap-3.5">
+  <div className={cn('flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3', compact ? 'mb-4' : 'mb-6')}>
+    <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-3.5">
       <div
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-accent text-accent-ink"
+        className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-[14px] bg-accent text-accent-ink"
         style={{ boxShadow: '0 6px 16px -6px rgb(var(--trams-accent) / 0.55)' }}
       >
         {icon}
       </div>
       <div className="min-w-0">
-        <h2 className="text-[22px] font-extrabold leading-tight tracking-[-0.025em] text-heading sm:text-[24px]">
+        <h2 className="text-[19px] font-extrabold leading-tight tracking-[-0.025em] text-heading sm:text-[24px] break-words">
           {title}
         </h2>
-        <p className="mt-0.5 text-[12.5px] font-medium text-secondary sm:text-[13px] break-words">
+        <p className="mt-0.5 text-[12px] font-medium text-secondary sm:text-[13px] break-words">
           {subtitle}
         </p>
       </div>
@@ -422,10 +422,7 @@ export const TramsBrandAuthShell: React.FC<TramsBrandAuthShellProps> = ({
       data-theme={effectiveTheme}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className={cn(
-        'relative flex min-h-dvh w-full flex-col overflow-x-clip bg-canvas text-heading antialiased transition-colors duration-300 selection:bg-accent selection:text-accent-ink',
-        allowCardScroll ? 'lg:min-h-dvh lg:overflow-x-hidden' : 'lg:h-dvh lg:overflow-hidden'
-      )}
+      className="relative flex min-h-dvh w-full flex-col overflow-x-clip bg-canvas text-heading antialiased transition-colors duration-300 selection:bg-accent selection:text-accent-ink"
       style={{ fontFamily: BODY_FONT }}
     >
       {/* ── Original Master Background Scene (Theme-aware ribbon, wedge, contours & neutral-paint cutouts) ── */}

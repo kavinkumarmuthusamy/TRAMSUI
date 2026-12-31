@@ -158,13 +158,13 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-full">
           <select
             aria-label={t('Voice language')}
             value={language}
             onChange={(e) => onChangeLanguage(e.target.value)}
             style={{ colorScheme: 'dark' }}
-            className="px-3 py-1.5 rounded-full bg-slate-900 border border-white/25 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+            className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full bg-slate-900 border border-white/25 text-[11px] sm:text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
           >
             {languageOptions.map((opt) => (
               <option key={opt.value} value={opt.value} className="bg-slate-900 text-white">
@@ -180,7 +180,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 value={selectedVoiceURI}
                 onChange={(e) => onChangeVoiceURI(e.target.value)}
                 style={{ colorScheme: 'dark' }}
-                className="max-w-[170px] px-3 py-1.5 rounded-full bg-slate-900 border border-white/25 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                className="flex-1 min-w-[100px] sm:flex-initial max-w-[140px] sm:max-w-[170px] px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full bg-slate-900 border border-white/25 text-[11px] sm:text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
               >
                 <option value="auto" className="bg-slate-900 text-white">
                   {t('Auto Voice')}
@@ -197,7 +197,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 value={voicePreset}
                 onChange={(e) => onChangeVoicePreset(e.target.value as AiVoicePreset)}
                 style={{ colorScheme: 'dark' }}
-                className="px-3 py-1.5 rounded-full bg-slate-900 border border-white/25 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full bg-slate-900 border border-white/25 text-[11px] sm:text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
               >
                 {VOICE_PRESET_OPTIONS.map((p) => (
                   <option key={p.value} value={p.value} className="bg-slate-900 text-white">
@@ -210,7 +210,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 type="button"
                 onClick={onPreviewVoice}
                 title={t('Test selected voice')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-white/25 text-xs font-semibold text-cyan-300 transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 sm:py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-white/25 text-[11px] sm:text-xs font-semibold text-cyan-300 transition-colors"
               >
                 <Volume2 className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{t('Test')}</span>
@@ -221,7 +221,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
           <button
             type="button"
             onClick={onToggleAutoSpeak}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full border text-[11px] sm:text-xs font-semibold transition-colors ${
               autoSpeak
                 ? 'bg-cyan-500/25 border-cyan-400/60 text-cyan-200'
                 : 'bg-slate-900 border-white/25 text-slate-200'
@@ -235,7 +235,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t('Close voice mode')}
-            className="w-9 h-9 rounded-full bg-slate-900 hover:bg-slate-800 border border-white/25 inline-flex items-center justify-center text-white transition-colors"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-900 hover:bg-slate-800 border border-white/25 inline-flex items-center justify-center text-white transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -387,27 +387,27 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 pt-1">
               <p className="text-[11px] text-slate-200">
                 {pendingProposal.isDestructive
                   ? t('Say "Confirm delete" or tap Confirm Delete below')
                   : t('Say "Confirm" / "Yes" / "Seri" to save, or "Cancel" / "Venaam"')}
               </p>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto">
                 {!pendingProposal.isDestructive && onEditProposalInChat && (
-                  <Button size="sm" variant="secondary" disabled={confirmingProposal} onClick={onEditProposalInChat}>
+                  <Button size="sm" variant="secondary" className="flex-1 sm:flex-initial justify-center" disabled={confirmingProposal} onClick={onEditProposalInChat}>
                     <Pencil className="w-3.5 h-3.5" />
                     {t('Edit')}
                   </Button>
                 )}
-                <Button size="sm" variant="secondary" disabled={confirmingProposal} onClick={onCancelProposal}>
+                <Button size="sm" variant="secondary" className="flex-1 sm:flex-initial justify-center" disabled={confirmingProposal} onClick={onCancelProposal}>
                   <XCircle className="w-3.5 h-3.5" />
                   {t('Cancel')}
                 </Button>
                 <Button
                   size="sm"
                   variant={pendingProposal.isDestructive ? 'danger' : 'primary'}
-                  className={pendingProposal.isDestructive ? '' : 'bg-orange hover:bg-orange/90 text-white'}
+                  className={`w-full sm:w-auto justify-center ${pendingProposal.isDestructive ? '' : 'bg-orange hover:bg-orange/90 text-white'}`}
                   isLoading={confirmingProposal}
                   onClick={onConfirmProposal}
                 >

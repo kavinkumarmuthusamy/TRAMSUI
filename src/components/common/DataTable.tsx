@@ -384,11 +384,11 @@ export function DataTable<T>({
               )}
 
               {onSearchChange && (
-                <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
                   <span className="text-[13px] text-secondary font-medium shrink-0">
                     {t('Search:')}
                   </span>
-                  <div className="relative flex-1 sm:w-56 md:w-64">
+                  <div className="relative flex-1 min-w-0 sm:w-56 md:w-64">
                     <input
                       type="text"
                       value={localSearch}

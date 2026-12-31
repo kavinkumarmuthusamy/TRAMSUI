@@ -362,7 +362,7 @@ export const FilterToolbarCard: React.FC<FilterToolbarCardProps> = ({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 min-w-0 max-w-full">
             {(onSearchChange || hasStatusDropdown || hasCategoryDropdown) &&
               (quickSelect ||
                 (sortOptions && sortOptions.length > 0) ||
@@ -389,13 +389,13 @@ export const FilterToolbarCard: React.FC<FilterToolbarCardProps> = ({
 
             {/* Sort Pill */}
             {sortOptions && sortOptions.length > 0 && onSortChange && (
-              <div className="inline-flex items-center gap-1 px-3 h-9 rounded-full border border-input-border bg-surface text-xs text-heading">
+              <div className="inline-flex items-center gap-1 px-3 h-9 max-w-full min-w-0 rounded-full border border-input-border bg-surface text-xs text-heading">
                 <ArrowUpDown className="w-3.5 h-3.5 text-secondary shrink-0" />
                 <select
                   value={sortValue}
                   onChange={(e) => onSortChange(e.target.value)}
                   aria-label={t('Sort by')}
-                  className="bg-transparent text-xs font-medium text-heading focus:outline-none pr-1 cursor-pointer"
+                  className="bg-transparent text-xs font-medium text-heading focus:outline-none pr-1 cursor-pointer min-w-0 max-w-full truncate"
                 >
                   {sortOptions.map((opt) => (
                     <option key={String(opt.value)} value={String(opt.value)}>

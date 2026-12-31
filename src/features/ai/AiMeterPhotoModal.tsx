@@ -484,7 +484,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
             variant="outline"
             isLoading={enrichingAsset}
             onClick={() => onEnrichFromClue(false)}
-            className="shrink-0"
+            className="w-full sm:w-auto justify-center shrink-0"
           >
             <Cpu className="w-3.5 h-3.5" />
             {t('AI Collect Specs')}
@@ -618,7 +618,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
               <div className="md:col-span-5 space-y-2.5">
                 {hasStudioCutout && meterAnalysis && (
-                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-line bg-table-subtle">
+                  <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-1.5 p-1 rounded-xl border border-line bg-table-subtle">
                     <button
                       type="button"
                       onClick={() => {

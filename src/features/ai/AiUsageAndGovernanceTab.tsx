@@ -418,7 +418,7 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
                 className="rounded-xl border border-line bg-table-subtle/40 p-3.5 space-y-2"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <Badge color={getFeedbackStatusColor(fb.approvalStatus)}>
                       {getFeedbackStatusText(fb)}
                     </Badge>
@@ -431,7 +431,7 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
                   </div>
 
                   {canModerateFeedback && fb.approvalStatus === 1 && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         size="sm"
                         variant="outline"

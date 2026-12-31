@@ -679,7 +679,7 @@ export const DashboardPage: React.FC = () => {
             </h2>
           </div>
 
-          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-elevated border border-line max-w-full w-full sm:w-auto">
+          <div className="grid grid-cols-1 min-[420px]:flex min-[420px]:flex-wrap items-center gap-1 p-1 rounded-lg bg-elevated border border-line max-w-full w-full sm:w-auto">
             {(
               [
                 { key: 'fleet', label: 'Fleet Roster', count: fleetVehicles.data?.totalCount },
@@ -693,7 +693,7 @@ export const DashboardPage: React.FC = () => {
                   key={opt.key}
                   type="button"
                   onClick={() => setActivityTab(opt.key)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${active
+                  className={`min-[420px]:flex-1 sm:flex-initial justify-center px-3 py-1.5 rounded-md text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${active
                     ? 'bg-accent text-accent-ink font-semibold'
                     : 'text-secondary hover:text-heading hover:bg-surface'
                     }`}

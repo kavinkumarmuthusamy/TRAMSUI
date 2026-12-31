@@ -159,7 +159,7 @@ export const Tabs: React.FC<TabsProps> = ({
         </div>
       </div>
 
-      {rightAction && <div className="shrink-0 flex items-center gap-2">{rightAction}</div>}
+      {rightAction && <div className="max-w-full shrink-0 flex flex-wrap items-center gap-2">{rightAction}</div>}
     </div>
   );
 

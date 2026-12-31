@@ -40,7 +40,7 @@ export const RoleBasedRoute: React.FC<RoleBasedRouteProps> = ({
 
     if (!fullAccess && !firstWorkspace && !hasRoleMatch) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-canvas p-4 sm:p-6">
+        <div className="min-h-[100dvh] flex items-center justify-center bg-canvas p-4 sm:p-6">
           <div className="max-w-md w-full rounded-xl border border-line bg-surface p-6 text-center space-y-3 shadow-card">
             <h2 className="text-base font-semibold text-heading">{t('No Menu Permissions Assigned')}</h2>
             <p className="text-xs text-secondary leading-relaxed">
