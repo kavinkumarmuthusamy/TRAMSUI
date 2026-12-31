@@ -63,9 +63,11 @@ export interface ImplementDraftCard {
   count: number;
   notes: string;
   imageSelectionMode: 'catalog' | 'original';
+  catalogPhotoKind: 'without_vehicle' | 'with_vehicle';
   selectedMediaAssetId: number | null;
   catalogImageUrl: string;
   catalogCandidates: string[];
+  catalogWithVehicleCandidates: string[];
 }
 
 interface AiMeterPhotoModalProps {
@@ -95,6 +97,7 @@ interface AiMeterPhotoModalProps {
   onChangeSelectedCatalogImageUrl: (url: string) => void;
   implementCards: ImplementDraftCard[];
   onChangeImplementCards: (cards: ImplementDraftCard[]) => void;
+  onRefreshImplementCardPhotos?: (card: ImplementDraftCard) => Promise<void>;
   vehicles: VehicleDto[];
   maintenanceTypes: MaintenanceTypeDto[];
   vehicleCategories: VehicleCategoryDto[];
@@ -194,6 +197,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
   onChangeSelectedCatalogImageUrl,
   implementCards,
   onChangeImplementCards,
+  onRefreshImplementCardPhotos,
   vehicles,
   maintenanceTypes,
   vehicleCategories,
@@ -282,9 +286,11 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
         count: 1,
         notes: reviewNotes,
         imageSelectionMode: imageSelectionMode === 'catalog' && Boolean(selectedCatalogImageUrl) ? 'catalog' : 'original',
+        catalogPhotoKind: 'without_vehicle',
         selectedMediaAssetId: selectedMediaAssetId ?? meterAnalysis?.mediaAssetId ?? null,
         catalogImageUrl: selectedCatalogImageUrl,
         catalogCandidates: selectedCatalogImageUrl ? [selectedCatalogImageUrl] : [],
+        catalogWithVehicleCandidates: [],
       },
     ];
   }, [
@@ -334,9 +340,11 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
           count: 1,
           notes: '',
           imageSelectionMode: 'original',
+          catalogPhotoKind: 'without_vehicle',
           selectedMediaAssetId: fallbackPreview?.mediaAssetId ?? meterAnalysis?.mediaAssetId ?? null,
           catalogImageUrl: '',
           catalogCandidates: [],
+          catalogWithVehicleCandidates: [],
         };
     onChangeImplementCards([...base, newCard]);
   };
@@ -739,17 +747,34 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                       uploadedPreviews.find((p) => p.mediaAssetId === card.selectedMediaAssetId) ||
                       uploadedPreviews[card.imageIndex] ||
                       uploadedPreviews[0];
-                    const hasCardCatalog = Boolean(card.catalogImageUrl && card.catalogImageUrl.startsWith('https://'));
+                    const standaloneList = card.catalogCandidates || [];
+                    const withVehList = card.catalogWithVehicleCandidates || [];
+                    const hasStandalone = standaloneList.length > 0;
+                    const hasWithVeh = withVehList.length > 0;
+                    const activeBucketKind: 'without_vehicle' | 'with_vehicle' =
+                      card.catalogPhotoKind === 'with_vehicle' && hasWithVeh
+                        ? 'with_vehicle'
+                        : hasStandalone
+                          ? 'without_vehicle'
+                          : 'with_vehicle';
+                    const activeBucket = activeBucketKind === 'with_vehicle' ? withVehList : standaloneList;
+                    const hasCardCatalog = activeBucket.length > 0;
                     const hasCardUploaded = Boolean(cardUploadedPreview?.storageUrl);
                     const effectiveCardMode: 'catalog' | 'original' =
                       card.imageSelectionMode === 'catalog' && hasCardCatalog
                         ? 'catalog'
                         : hasCardUploaded
                           ? 'original'
-                          : 'catalog';
+                          : hasCardCatalog
+                            ? 'catalog'
+                            : 'original';
+                    const selectedCatalogSrc =
+                      (card.catalogImageUrl && activeBucket.includes(card.catalogImageUrl) ? card.catalogImageUrl : '') ||
+                      activeBucket[0] ||
+                      '';
                     const cardImgUrl =
                       effectiveCardMode === 'catalog'
-                        ? card.catalogImageUrl
+                        ? selectedCatalogSrc
                         : cardUploadedPreview?.storageUrl || '';
                     const safeCount = Math.max(1, Math.min(20, Math.round(card.count || 1)));
 
@@ -804,10 +829,10 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                                   alt={card.implementName || `Implement ${cardIdx + 1}`}
                                   onError={() => {
                                     if (effectiveCardMode === 'catalog') {
-                                      const nextCand = card.catalogCandidates.find((u) => u !== cardImgUrl);
+                                      const nextCand = activeBucket.find((u) => u !== cardImgUrl);
                                       if (nextCand) {
                                         updateImplementCard(card.id, { catalogImageUrl: nextCand });
-                                      } else {
+                                      } else if (hasCardUploaded) {
                                         updateImplementCard(card.id, { imageSelectionMode: 'original' });
                                       }
                                     }
@@ -820,32 +845,100 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                               {cardImgUrl && (
                                 <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/70 text-[10px] font-semibold text-white">
                                   {effectiveCardMode === 'catalog'
-                                    ? t('Brand Photo')
-                                    : `${t('Photo')} #${(cardUploadedPreview?.index ?? card.imageIndex) + 1}`}
+                                    ? (activeBucketKind === 'with_vehicle' ? t('With Vehicle') : t('No Vehicle'))
+                                    : `${t('Uploaded')} #${(cardUploadedPreview?.index ?? card.imageIndex) + 1}`}
                                 </span>
+                              )}
+                              {onRefreshImplementCardPhotos && (
+                                <button
+                                  type="button"
+                                  onClick={() => void onRefreshImplementCardPhotos(card)}
+                                  title={t('Find standalone & with-vehicle photos')}
+                                  className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-full bg-black/70 hover:bg-black/85 text-[10px] font-semibold text-white inline-flex items-center gap-1"
+                                >
+                                  <RefreshCw className="w-2.5 h-2.5" />
+                                  {t('Find')}
+                                </button>
                               )}
                             </div>
 
-                            {hasCardCatalog && hasCardUploaded && (
-                              <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg border border-line bg-table-subtle">
-                                <button
-                                  type="button"
-                                  onClick={() => updateImplementCard(card.id, { imageSelectionMode: 'original' })}
-                                  className={`px-2 py-1 rounded-md text-[10px] font-semibold ${
-                                    effectiveCardMode === 'original' ? 'bg-accent text-white' : 'text-secondary'
-                                  }`}
-                                >
-                                  {t('Uploaded')}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => updateImplementCard(card.id, { imageSelectionMode: 'catalog' })}
-                                  className={`px-2 py-1 rounded-md text-[10px] font-semibold ${
-                                    effectiveCardMode === 'catalog' ? 'bg-accent text-white' : 'text-secondary'
-                                  }`}
-                                >
-                                  {t('Brand Photo')}
-                                </button>
+                            {(hasCardUploaded || hasStandalone || hasWithVeh) && (
+                              <div className="flex flex-wrap gap-1 p-0.5 rounded-lg border border-line bg-table-subtle">
+                                {hasCardUploaded && (
+                                  <button
+                                    type="button"
+                                    onClick={() => updateImplementCard(card.id, { imageSelectionMode: 'original' })}
+                                    className={`flex-1 min-w-[60px] px-1.5 py-1 rounded-md text-[10px] font-semibold transition-colors ${
+                                      effectiveCardMode === 'original' ? 'bg-accent text-white' : 'text-secondary hover:text-heading'
+                                    }`}
+                                  >
+                                    {t('Uploaded')}
+                                  </button>
+                                )}
+                                {hasStandalone && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateImplementCard(card.id, {
+                                        imageSelectionMode: 'catalog',
+                                        catalogPhotoKind: 'without_vehicle',
+                                        catalogImageUrl: standaloneList[0],
+                                      })
+                                    }
+                                    className={`flex-1 min-w-[66px] px-1.5 py-1 rounded-md text-[10px] font-semibold transition-colors ${
+                                      effectiveCardMode === 'catalog' && activeBucketKind === 'without_vehicle'
+                                        ? 'bg-accent text-white'
+                                        : 'text-secondary hover:text-heading'
+                                    }`}
+                                  >
+                                    {t('No Vehicle')}
+                                  </button>
+                                )}
+                                {hasWithVeh && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateImplementCard(card.id, {
+                                        imageSelectionMode: 'catalog',
+                                        catalogPhotoKind: 'with_vehicle',
+                                        catalogImageUrl: withVehList[0],
+                                      })
+                                    }
+                                    className={`flex-1 min-w-[70px] px-1.5 py-1 rounded-md text-[10px] font-semibold transition-colors ${
+                                      effectiveCardMode === 'catalog' && activeBucketKind === 'with_vehicle'
+                                        ? 'bg-accent text-white'
+                                        : 'text-secondary hover:text-heading'
+                                    }`}
+                                  >
+                                    {t('With Vehicle')}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+
+                            {effectiveCardMode === 'catalog' && activeBucket.length > 1 && (
+                              <div className="flex flex-wrap gap-1">
+                                {activeBucket.map((candUrl, cIdx) => {
+                                  const selected = candUrl === selectedCatalogSrc;
+                                  return (
+                                    <button
+                                      key={`${candUrl}-${cIdx}`}
+                                      type="button"
+                                      onClick={() =>
+                                        updateImplementCard(card.id, {
+                                          imageSelectionMode: 'catalog',
+                                          catalogPhotoKind: activeBucketKind,
+                                          catalogImageUrl: candUrl,
+                                        })
+                                      }
+                                      className={`relative w-12 h-9 rounded-md overflow-hidden border-2 bg-white ${
+                                        selected ? 'border-accent' : 'border-line'
+                                      }`}
+                                    >
+                                      <img src={candUrl} alt={`Option ${cIdx + 1}`} className="w-full h-full object-contain" />
+                                    </button>
+                                  );
+                                })}
                               </div>
                             )}
 

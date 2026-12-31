@@ -1257,6 +1257,7 @@ export interface AiDetectedImplementItemDto {
   defaultCount: number;
   catalogImageUrl?: string | null;
   catalogImageCandidates?: string[];
+  catalogWithVehicleCandidates?: string[];
 }
 
 export interface AiImplementBatchItemRequestDto {
@@ -1280,6 +1281,7 @@ export interface AiMeterAnalyzeResponseDto {
   originalStorageUrl?: string | null;
   catalogImageUrl?: string | null;
   catalogImageCandidates?: string[];
+  catalogWithVehicleCandidates?: string[];
   detectedItems?: AiDetectedImplementItemDto[];
   primaryImageIndex?: number;
   imagePreviews?: AiAnalyzedImagePreviewDto[];
@@ -1391,6 +1393,7 @@ export interface AiAssetEnrichResponseDto {
   suggestedPrompts?: string[];
   catalogImageUrl?: string | null;
   catalogImageCandidates?: string[];
+  catalogWithVehicleCandidates?: string[];
   vinDecoded?: Record<string, string> | null;
   knowledgeSummary?: string | null;
   existingVehicleId?: number | null;

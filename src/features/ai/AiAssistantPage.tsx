@@ -5,6 +5,7 @@ import {
   Camera,
   Globe,
   Maximize2,
+  MessageSquare,
   MessageSquarePlus,
   Mic,
   MicOff,
@@ -63,7 +64,7 @@ import type {
   VehicleDto,
   VehicleTypeDto,
 } from '@/types';
-import { extractErrorMessage } from '@/utils';
+import { extractErrorMessage, formatShortDateTime } from '@/utils';
 import { AiMessageContent } from './AiMessageContent';
 import { AiMeterPhotoModal, type ImplementDraftCard, type MeterPhotoTargetAction } from './AiMeterPhotoModal';
 import { AiProposalCard } from './AiProposalCard';
@@ -258,6 +259,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
   const [inputText, setInputText] = useState<string>('');
   const [sending, setSending] = useState<boolean>(false);
   const [loadingConvos, setLoadingConvos] = useState<boolean>(false);
+  const [loadingMessages, setLoadingMessages] = useState<boolean>(false);
   const [chatError, setChatError] = useState<string | null>(null);
 
   // Pending write confirmation proposal
@@ -968,12 +970,14 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
   };
 
   const handleSelectConversation = async (conversationId: number) => {
+    setActiveTab('chat');
     setMobileHistoryOpen(false);
     setActiveConversationId(conversationId);
     setActiveProposal(null);
     setVoiceConfirmArmed(false);
     setLastExecutionResult(null);
     setChatError(null);
+    setLoadingMessages(true);
     stopSpeaking();
     try {
       const msgs = await aiService.getMessages(conversationId);
@@ -981,7 +985,11 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
       const selectedConvo = conversations.find((c) => c.conversationId === conversationId);
       if (selectedConvo?.language) setLanguage(selectedConvo.language);
     } catch (err) {
+      setMessages([]);
+      setChatError(extractErrorMessage(err, 'Failed to load conversation history.'));
       toast.error(extractErrorMessage(err, 'Failed to load conversation history.'));
+    } finally {
+      setLoadingMessages(false);
     }
   };
 
@@ -1060,6 +1068,9 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
             const cands = Array.from(
               new Set([verifiedUrl, ...(it.catalogImageCandidates || [])].filter((u) => u && u.startsWith('https://')))
             ).slice(0, 4);
+            const withVehCands = Array.from(
+              new Set((it.catalogWithVehicleCandidates || []).filter((u) => u && u.startsWith('https://')))
+            ).slice(0, 4);
             return {
               id: `impl-${Date.now()}-${idx}`,
               imageIndex: it.imageIndex ?? idx,
@@ -1070,9 +1081,11 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
               count: Math.max(1, Math.min(20, it.defaultCount || 1)),
               notes: it.description || '',
               imageSelectionMode: 'original',
+              catalogPhotoKind: 'without_vehicle',
               selectedMediaAssetId: matchedPreview?.mediaAssetId ?? result.mediaAssetId,
               catalogImageUrl: verifiedUrl,
               catalogCandidates: cands,
+              catalogWithVehicleCandidates: withVehCands,
             };
           });
           setImplementCards(cards);
@@ -1080,6 +1093,9 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
           const verifiedUrl = result.catalogImageUrl || result.catalogImageCandidates?.[0] || '';
           const cands = Array.from(
             new Set([verifiedUrl, ...(result.catalogImageCandidates || [])].filter((u) => u && u.startsWith('https://')))
+          ).slice(0, 4);
+          const withVehCands = Array.from(
+            new Set((result.catalogWithVehicleCandidates || []).filter((u) => u && u.startsWith('https://')))
           ).slice(0, 4);
           setImplementCards([
             {
@@ -1092,9 +1108,11 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
               count: 1,
               notes: result.assetDescriptionHint || '',
               imageSelectionMode: 'original',
+              catalogPhotoKind: 'without_vehicle',
               selectedMediaAssetId: result.mediaAssetId,
               catalogImageUrl: verifiedUrl,
               catalogCandidates: cands,
+              catalogWithVehicleCandidates: withVehCands,
             },
           ]);
         }
@@ -1253,6 +1271,9 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         const cands = Array.from(
           new Set([enrichedCatalogUrl, ...(res.catalogImageCandidates || [])].filter((u) => u && u.startsWith('https://')))
         ).slice(0, 4);
+        const withVehCands = Array.from(
+          new Set((res.catalogWithVehicleCandidates || []).filter((u) => u && u.startsWith('https://')))
+        ).slice(0, 4);
         setImplementCards((prev) => {
           if (fromReviewPanel && prev.length > 0) {
             return prev.map((c, idx) =>
@@ -1263,6 +1284,8 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                     implementName: c.implementName.trim() || res.implementName || '',
                     catalogImageUrl: enrichedCatalogUrl || c.catalogImageUrl,
                     catalogCandidates: cands.length > 0 ? cands : c.catalogCandidates,
+                    catalogWithVehicleCandidates:
+                      withVehCands.length > 0 ? withVehCands : c.catalogWithVehicleCandidates,
                   }
                 : c
             );
@@ -1277,10 +1300,12 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
               ownershipType: res.ownershipTypeHint || 'Own',
               count: 1,
               notes: res.description || '',
-              imageSelectionMode: enrichedCatalogUrl ? 'catalog' : 'original',
+              imageSelectionMode: enrichedCatalogUrl || withVehCands.length > 0 ? 'catalog' : 'original',
+              catalogPhotoKind: enrichedCatalogUrl ? 'without_vehicle' : 'with_vehicle',
               selectedMediaAssetId: meterAnalysis?.mediaAssetId ?? null,
-              catalogImageUrl: enrichedCatalogUrl,
+              catalogImageUrl: enrichedCatalogUrl || withVehCands[0] || '',
               catalogCandidates: cands,
+              catalogWithVehicleCandidates: withVehCands,
             },
           ];
         });
@@ -1384,9 +1409,11 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                 count: 1,
                 notes: reviewNotes.trim(),
                 imageSelectionMode,
+                catalogPhotoKind: 'without_vehicle',
                 selectedMediaAssetId: selectedMediaAssetId ?? meterAnalysis?.mediaAssetId ?? attachedMediaId,
                 catalogImageUrl: selectedCatalogImageUrl,
                 catalogCandidates: [],
+                catalogWithVehicleCandidates: [],
               },
             ];
 
@@ -1713,7 +1740,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold truncate">{c.title || 'TRAMS AI Chat'}</p>
                   <p className="text-[10px] text-secondary truncate mt-0.5">
-                    {new Date(c.updatedAt || c.createdAt).toLocaleDateString()} · {c.language.toUpperCase()}
+                    {formatShortDateTime(c.updatedAt || c.createdAt)} · {c.language.toUpperCase()}
                   </p>
                 </div>
                 <button
@@ -1990,7 +2017,36 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
           <section className="flex-1 min-w-0 bg-surface border border-line rounded-2xl shadow-card flex flex-col overflow-hidden relative">
             <div className={`flex-1 overflow-y-auto px-2.5 sm:px-6 ${compact ? 'py-3 sm:py-4' : 'py-4 sm:py-5'}`}>
               <div className="max-w-3xl mx-auto space-y-4 sm:space-y-5">
-                {messages.length === 0 ? (
+                {loadingMessages ? (
+                  <div className="py-12 text-center space-y-2">
+                    <div className="w-7 h-7 mx-auto rounded-full border-2 border-accent border-t-transparent animate-spin" />
+                    <p className="text-xs text-secondary">{t('Opening conversation...')}</p>
+                  </div>
+                ) : messages.length === 0 && activeConversationId !== null ? (
+                  (() => {
+                    const activeConvo = conversations.find((c) => c.conversationId === activeConversationId);
+                    return (
+                      <div className="py-8 flex flex-col items-center text-center space-y-3">
+                        <div className="w-12 h-12 rounded-2xl bg-accent-soft text-accent-text flex items-center justify-center">
+                          <MessageSquare className="w-5 h-5" />
+                        </div>
+                        <div className="space-y-1">
+                          <h3 className="text-sm font-bold text-heading">
+                            {activeConvo?.title || t('Conversation')}
+                          </h3>
+                          {activeConvo && (
+                            <p className="text-[11px] text-secondary">
+                              {formatShortDateTime(activeConvo.updatedAt || activeConvo.createdAt)} · {activeConvo.language.toUpperCase()}
+                            </p>
+                          )}
+                        </div>
+                        <p className="text-xs text-secondary max-w-sm">
+                          {t('No chat messages yet. Type below or upload a photo to continue this conversation.')}
+                        </p>
+                      </div>
+                    );
+                  })()
+                ) : messages.length === 0 ? (
                   <div
                     className={`${compact ? 'py-3 sm:py-5 space-y-4' : 'py-4 sm:py-8 space-y-5 sm:space-y-6'} flex flex-col items-center text-center`}
                   >
@@ -2135,7 +2191,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 mt-1 px-1 text-[10px] text-secondary">
-                          <span>{new Date(msg.createdAt).toLocaleTimeString()}</span>
+                          <span>{formatShortDateTime(msg.createdAt)}</span>
                           {isUser && (
                             <button
                               type="button"
@@ -2516,6 +2572,45 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         onChangeSelectedCatalogImageUrl={setSelectedCatalogImageUrl}
         implementCards={implementCards}
         onChangeImplementCards={setImplementCards}
+        onRefreshImplementCardPhotos={async (card) => {
+          try {
+            const res = await aiService.enrichAssetSpecs({
+              assetKind: 'implement',
+              query: [card.implementName, card.implementCategory].filter(Boolean).join(' ').trim(),
+              implementCategory: card.implementCategory.trim() || undefined,
+              implementName: card.implementName.trim() || undefined,
+              useMultiAi: false,
+            });
+            const noVeh = Array.from(
+              new Set([res.catalogImageUrl || '', ...(res.catalogImageCandidates || [])].filter((u) => u && u.startsWith('https://')))
+            ).slice(0, 4);
+            const withVeh = Array.from(
+              new Set((res.catalogWithVehicleCandidates || []).filter((u) => u && u.startsWith('https://')))
+            ).slice(0, 4);
+            setImplementCards((prev) =>
+              prev.map((c) => {
+                if (c.id !== card.id) return c;
+                const activeBucket = c.catalogPhotoKind === 'with_vehicle' ? withVeh : noVeh;
+                const fallbackBucket = activeBucket.length > 0 ? activeBucket : noVeh.length > 0 ? noVeh : withVeh;
+                return {
+                  ...c,
+                  catalogCandidates: noVeh,
+                  catalogWithVehicleCandidates: withVeh,
+                  catalogImageUrl: fallbackBucket[0] || c.catalogImageUrl,
+                  catalogPhotoKind: noVeh.length > 0 ? (c.catalogPhotoKind === 'with_vehicle' && withVeh.length > 0 ? 'with_vehicle' : 'without_vehicle') : (withVeh.length > 0 ? 'with_vehicle' : 'without_vehicle'),
+                  imageSelectionMode: fallbackBucket.length > 0 ? 'catalog' : c.imageSelectionMode,
+                };
+              })
+            );
+            if (noVeh.length === 0 && withVeh.length === 0) {
+              toast.info('No verified matching catalog photo found — keeping your uploaded photo.');
+            } else {
+              toast.success(`Found ${noVeh.length} standalone & ${withVeh.length} with-vehicle photo(s).`);
+            }
+          } catch (err) {
+            toast.error(extractErrorMessage(err, 'Unable to fetch implement photos right now.'));
+          }
+        }}
         vehicles={vehicles}
         maintenanceTypes={maintenanceTypes}
         vehicleCategories={vehicleCategories}

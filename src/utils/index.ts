@@ -409,6 +409,25 @@ export function getAssetStatusBadgeColor(status: AssetStatus): BadgeColor {
   }
 }
 
+export function formatShortDateTime(raw?: string | null): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  // Normalize naive ISO timestamps returned without timezone offset as UTC
+  const normalized =
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(trimmed) && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)
+      ? `${trimmed}Z`
+      : trimmed;
+  const dt = new Date(normalized);
+  if (Number.isNaN(dt.getTime())) return '';
+  const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const day = dt.getDate();
+  const month = months[dt.getMonth()];
+  const year = dt.getFullYear();
+  const h12 = dt.getHours() % 12 || 12;
+  const mins = String(dt.getMinutes()).padStart(2, '0');
+  return `${day} ${month} ${year} ${h12}:${mins}`;
+}
+
 export * from './translateNode';
 export * from './draftStorage';
 export * from './exportCsv';

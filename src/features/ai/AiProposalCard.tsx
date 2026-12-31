@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Mic, Pencil, Save, X } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
 import { useTranslation } from '@/hooks/useTranslation';
+import { formatShortDateTime } from '@/utils';
 import type { AiActionProposalDto } from '@/types';
 
 interface AiProposalCardProps {
@@ -78,7 +79,7 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
           <h3 className="text-sm font-bold text-heading mt-1.5 break-words">{proposal.summary}</h3>
           <p className="text-xs text-secondary mt-0.5 break-words">
             {t('Record')}: <span className="font-semibold text-ink">{proposal.recordLabel}</span> ·{' '}
-            {t('Expires')}: {new Date(proposal.expiresAt).toLocaleTimeString()}
+            {t('Expires')}: {formatShortDateTime(proposal.expiresAt)}
           </p>
         </div>
 

@@ -15,7 +15,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { aiService } from '@/services/ai.service';
 import { useToastStore } from '@/store';
 import type { AiAuditLogDto, AiFeedbackDto, AiKeepAliveStatusDto, AiOpenDataSourceItemDto, AiUsageReportDto } from '@/types';
-import { extractErrorMessage } from '@/utils';
+import { extractErrorMessage, formatShortDateTime } from '@/utils';
 
 interface AiUsageAndGovernanceTabProps {
   canModerateFeedback: boolean;
@@ -458,7 +458,7 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
                       {fb.rating > 0 ? t('Helpful (+1)') : fb.rating < 0 ? t('Needs Correction (-1)') : t('Neutral (0)')}
                     </Badge>
                     <span className="text-[11px] text-secondary">
-                      #{fb.feedbackId} · {new Date(fb.createdAt).toLocaleString()}
+                      #{fb.feedbackId} · {formatShortDateTime(fb.createdAt)}
                     </span>
                   </div>
 
@@ -538,7 +538,7 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
                   {audits.map((row) => (
                     <tr key={row.aiAuditLogId} className="hover:bg-subtle/40">
                       <td className="py-2.5 pr-3 whitespace-nowrap text-secondary">
-                        {new Date(row.createdAt).toLocaleString()}
+                        {formatShortDateTime(row.createdAt)}
                       </td>
                       <td className="py-2.5 px-3 font-medium text-heading">{row.eventType}</td>
                       <td className="py-2.5 px-3 font-mono text-[11px]">
