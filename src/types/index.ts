@@ -1247,6 +1247,31 @@ export interface AiAnalyzedImagePreviewDto {
   note?: string | null;
 }
 
+export interface AiDetectedImplementItemDto {
+  imageIndex: number;
+  implementCategory?: string | null;
+  implementName?: string | null;
+  compatibleVehicleType?: string | null;
+  ownershipType?: string | null;
+  description?: string | null;
+  defaultCount: number;
+  catalogImageUrl?: string | null;
+  catalogImageCandidates?: string[];
+}
+
+export interface AiImplementBatchItemRequestDto {
+  implementCategory?: string | null;
+  implementName?: string | null;
+  compatibleVehicleType?: string | null;
+  ownershipType?: string | null;
+  vehicleStatus?: string | null;
+  count: number;
+  selectedMediaAssetId?: number | null;
+  imageSelectionMode?: 'catalog' | 'original' | string | null;
+  imageUrl?: string | null;
+  notes?: string | null;
+}
+
 export interface AiMeterAnalyzeResponseDto {
   mediaAssetId: number;
   storageUrl: string;
@@ -1255,6 +1280,7 @@ export interface AiMeterAnalyzeResponseDto {
   originalStorageUrl?: string | null;
   catalogImageUrl?: string | null;
   catalogImageCandidates?: string[];
+  detectedItems?: AiDetectedImplementItemDto[];
   primaryImageIndex?: number;
   imagePreviews?: AiAnalyzedImagePreviewDto[];
   meterType: string;

@@ -71,8 +71,8 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
             <Badge color={proposal.isDestructive ? 'red' : 'orange'}>
               {proposal.isDestructive ? 'Confirm Deletion' : 'Confirmation Required'}
             </Badge>
-            <span className="text-[11px] font-mono text-secondary break-all sm:break-normal">
-              {proposal.companyName} · {proposal.menuKey}:{proposal.requiredAction}
+            <span className="text-[11px] text-secondary break-words">
+              {proposal.companyName}
             </span>
           </div>
           <h3 className="text-sm font-bold text-heading mt-1.5 break-words">{proposal.summary}</h3>

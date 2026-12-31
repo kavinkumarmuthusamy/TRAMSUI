@@ -3,15 +3,19 @@ import {
   AlertTriangle,
   Camera,
   Check,
+  Copy,
   Fuel,
   Gauge,
   Globe,
   Image as ImageIcon,
   ImagePlus,
   MapPin,
+  Minus,
+  Plus,
   RefreshCw,
   ShieldAlert,
   Sparkles,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -49,6 +53,21 @@ export type MeterPhotoTargetAction =
   | 'create_vehicle'
   | 'create_implement';
 
+export interface ImplementDraftCard {
+  id: string;
+  imageIndex: number;
+  implementCategory: string;
+  implementName: string;
+  compatibleVehicleType: string;
+  ownershipType: string;
+  count: number;
+  notes: string;
+  imageSelectionMode: 'catalog' | 'original';
+  selectedMediaAssetId: number | null;
+  catalogImageUrl: string;
+  catalogCandidates: string[];
+}
+
 interface AiMeterPhotoModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -74,6 +93,8 @@ interface AiMeterPhotoModalProps {
   onChangeSelectedMediaAssetId: (mediaAssetId: number | null) => void;
   selectedCatalogImageUrl: string;
   onChangeSelectedCatalogImageUrl: (url: string) => void;
+  implementCards: ImplementDraftCard[];
+  onChangeImplementCards: (cards: ImplementDraftCard[]) => void;
   vehicles: VehicleDto[];
   maintenanceTypes: MaintenanceTypeDto[];
   vehicleCategories: VehicleCategoryDto[];
@@ -171,6 +192,8 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
   onChangeSelectedMediaAssetId,
   selectedCatalogImageUrl,
   onChangeSelectedCatalogImageUrl,
+  implementCards,
+  onChangeImplementCards,
   vehicles,
   maintenanceTypes,
   vehicleCategories,
@@ -245,6 +268,83 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
   const { t } = useTranslation();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const appendFileRef = useRef<HTMLInputElement | null>(null);
+
+  const effectiveImplementCards = useMemo<ImplementDraftCard[]>(() => {
+    if (implementCards.length > 0) return implementCards;
+    return [
+      {
+        id: 'impl-default-0',
+        imageIndex: meterAnalysis?.primaryImageIndex ?? 0,
+        implementCategory: reviewImplementCategory,
+        implementName: reviewImplementName,
+        compatibleVehicleType: reviewCompatibleVehicleType || 'Tractor',
+        ownershipType: reviewOwnershipType || 'Own',
+        count: 1,
+        notes: reviewNotes,
+        imageSelectionMode: imageSelectionMode === 'catalog' && Boolean(selectedCatalogImageUrl) ? 'catalog' : 'original',
+        selectedMediaAssetId: selectedMediaAssetId ?? meterAnalysis?.mediaAssetId ?? null,
+        catalogImageUrl: selectedCatalogImageUrl,
+        catalogCandidates: selectedCatalogImageUrl ? [selectedCatalogImageUrl] : [],
+      },
+    ];
+  }, [
+    implementCards,
+    meterAnalysis,
+    reviewImplementCategory,
+    reviewImplementName,
+    reviewCompatibleVehicleType,
+    reviewOwnershipType,
+    reviewNotes,
+    imageSelectionMode,
+    selectedCatalogImageUrl,
+    selectedMediaAssetId,
+  ]);
+
+  const totalImplementCount = useMemo(
+    () => effectiveImplementCards.reduce((sum, c) => sum + Math.max(1, Math.min(20, Math.round(c.count || 1))), 0),
+    [effectiveImplementCards]
+  );
+
+  const updateImplementCard = (cardId: string, patch: Partial<ImplementDraftCard>) => {
+    const base = effectiveImplementCards;
+    const next = base.map((c) => (c.id === cardId ? { ...c, ...patch } : c));
+    onChangeImplementCards(next);
+    if (next[0]) {
+      if (patch.implementCategory !== undefined && next[0].id === cardId) onChangeImplementCategory(patch.implementCategory);
+      if (patch.implementName !== undefined && next[0].id === cardId) onChangeImplementName(patch.implementName);
+      if (patch.compatibleVehicleType !== undefined && next[0].id === cardId) onChangeCompatibleVehicleType(patch.compatibleVehicleType);
+      if (patch.ownershipType !== undefined && next[0].id === cardId) onChangeOwnershipType(patch.ownershipType);
+      if (patch.notes !== undefined && next[0].id === cardId) onChangeNotes(patch.notes);
+    }
+  };
+
+  const addImplementCard = (cloneFrom?: ImplementDraftCard) => {
+    const base = effectiveImplementCards;
+    if (base.length >= 10) return;
+    const fallbackPreview = meterAnalysis?.imagePreviews?.[0];
+    const newCard: ImplementDraftCard = cloneFrom
+      ? { ...cloneFrom, id: `impl-${Date.now()}-${base.length}`, count: 1 }
+      : {
+          id: `impl-${Date.now()}-${base.length}`,
+          imageIndex: 0,
+          implementCategory: '',
+          implementName: '',
+          compatibleVehicleType: 'Tractor',
+          ownershipType: 'Own',
+          count: 1,
+          notes: '',
+          imageSelectionMode: 'original',
+          selectedMediaAssetId: fallbackPreview?.mediaAssetId ?? meterAnalysis?.mediaAssetId ?? null,
+          catalogImageUrl: '',
+          catalogCandidates: [],
+        };
+    onChangeImplementCards([...base, newCard]);
+  };
+
+  const removeImplementCard = (cardId: string) => {
+    if (effectiveImplementCards.length <= 1) return;
+    onChangeImplementCards(effectiveImplementCards.filter((c) => c.id !== cardId));
+  };
 
   const localPreviews = useMemo(
     () =>
@@ -394,8 +494,8 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       size="xl"
-      title="AI Asset Onboarding & Reader"
-      subtitle="Upload 1–3 photos or enter any plate, brand, or model to auto-fill specs and fetch a clean brand image."
+      title="AI Smart Scanner"
+      subtitle="Upload 1–3 photos or search a plate, brand, or model."
     >
       <div className="space-y-4">
         {/* Single Clean Unified AI Input Bar */}
@@ -426,7 +526,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                   }
                 }}
                 sampleValue={clueSampleOptions}
-                placeholder="Type plate, brand, model, or implement (e.g. Express 12674, AB12CD3456)..."
+                placeholder="Plate, brand, model, or implement..."
                 className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-xs text-ink"
               />
             </div>
@@ -536,10 +636,10 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
               <Camera className="w-6 h-6" />
             </div>
             <p className="text-sm font-semibold text-heading">
-              {t('Drop 1–3 photos or search a brand / model / plate above')}
+              {t('Drop 1–3 photos or search above')}
             </p>
-            <p className="text-xs text-secondary max-w-md">
-              {t('Auto-fills asset specs, pulls an official brand photo from the internet, or extracts meter readings and fuel receipts.')}
+            <p className="text-xs text-secondary max-w-sm">
+              {t('Reads vehicles, implements, meters, bills, and licenses.')}
             </p>
           </button>
         )}
@@ -577,6 +677,328 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
               </div>
             )}
 
+            {reviewTargetAction === 'create_implement' ? (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-heading">
+                      {t('Verify Implements & Count')}
+                    </h4>
+                    <Badge color="blue">
+                      {effectiveImplementCards.length} {effectiveImplementCards.length === 1 ? t('card') : t('cards')} · {totalImplementCount}{' '}
+                      {totalImplementCount === 1 ? t('asset') : t('assets')}
+                    </Badge>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    <select
+                      value={reviewTargetAction}
+                      onChange={(e) => onChangeTargetAction(e.target.value as MeterPhotoTargetAction)}
+                      aria-label={t('Target Action')}
+                      className="flex-1 sm:w-56 px-3 py-1.5 rounded-xl border border-line bg-surface text-xs text-ink font-semibold"
+                    >
+                      <option value="create_vehicle">{t('Onboard New Vehicle')}</option>
+                      <option value="create_implement">{t('Onboard New Implement')}</option>
+                      <option value="create_expense">{t('Log Expense / Fuel Bill')}</option>
+                      <option value="update_vehicle_meter_reading">{t('Update Vehicle Meter')}</option>
+                      <option value="create_maintenance_reading">{t('Log Maintenance Service')}</option>
+                      <option value="create_user">{t('Add Driver from License')}</option>
+                    </select>
+                    {effectiveImplementCards.length < 10 && (
+                      <Button size="sm" variant="outline" onClick={() => addImplementCard()}>
+                        <Plus className="w-3.5 h-3.5" />
+                        {t('Add Card')}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                <datalist id="ai-impl-masters">
+                  {Array.from(
+                    new Set([
+                      'Rotavator',
+                      'Kalappai',
+                      'Spring Cultivator',
+                      'Trailer',
+                      'Disc Harrow',
+                      'Leveller',
+                      ...implementationMasters.map((m) => m.implementationName),
+                    ])
+                  ).map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+                <datalist id="ai-impl-vtypes">
+                  {Array.from(new Set(['Tractor', ...vehicleTypes.map((vt) => vt.typeName)])).map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+
+                <div className="space-y-3 max-h-[58vh] sm:max-h-[54vh] overflow-y-auto pr-0.5 sm:pr-1">
+                  {effectiveImplementCards.map((card, cardIdx) => {
+                    const cardUploadedPreview =
+                      uploadedPreviews.find((p) => p.mediaAssetId === card.selectedMediaAssetId) ||
+                      uploadedPreviews[card.imageIndex] ||
+                      uploadedPreviews[0];
+                    const hasCardCatalog = Boolean(card.catalogImageUrl && card.catalogImageUrl.startsWith('https://'));
+                    const hasCardUploaded = Boolean(cardUploadedPreview?.storageUrl);
+                    const effectiveCardMode: 'catalog' | 'original' =
+                      card.imageSelectionMode === 'catalog' && hasCardCatalog
+                        ? 'catalog'
+                        : hasCardUploaded
+                          ? 'original'
+                          : 'catalog';
+                    const cardImgUrl =
+                      effectiveCardMode === 'catalog'
+                        ? card.catalogImageUrl
+                        : cardUploadedPreview?.storageUrl || '';
+                    const safeCount = Math.max(1, Math.min(20, Math.round(card.count || 1)));
+
+                    return (
+                      <div
+                        key={card.id}
+                        className="rounded-2xl border border-line bg-surface p-3.5 space-y-3 shadow-sm"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-line/70">
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-accent text-white text-[11px] font-bold">
+                              {cardIdx + 1}
+                            </span>
+                            <span className="text-xs font-semibold text-heading">
+                              {card.implementName.trim() || card.implementCategory.trim() || `${t('Implement')} #${cardIdx + 1}`}
+                            </span>
+                            {safeCount > 1 && (
+                              <Badge color="green">
+                                ×{safeCount} · {t('auto IMP codes')}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => addImplementCard(card)}
+                              title={t('Duplicate card with count 1')}
+                              className="px-2 py-1 rounded-lg border border-line bg-table-subtle hover:bg-subtle text-[11px] font-medium text-heading inline-flex items-center gap-1"
+                            >
+                              <Copy className="w-3 h-3" />
+                              {t('Duplicate')}
+                            </button>
+                            {effectiveImplementCards.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => removeImplementCard(card.id)}
+                                title={t('Remove card')}
+                                className="p-1.5 rounded-lg border border-danger/30 text-danger-text hover:bg-danger/10"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
+                          <div className="md:col-span-4 space-y-2">
+                            <div className="relative rounded-xl border border-line bg-slate-50 dark:bg-slate-900/60 overflow-hidden h-36 flex items-center justify-center">
+                              {cardImgUrl ? (
+                                <img
+                                  src={cardImgUrl}
+                                  alt={card.implementName || `Implement ${cardIdx + 1}`}
+                                  onError={() => {
+                                    if (effectiveCardMode === 'catalog') {
+                                      const nextCand = card.catalogCandidates.find((u) => u !== cardImgUrl);
+                                      if (nextCand) {
+                                        updateImplementCard(card.id, { catalogImageUrl: nextCand });
+                                      } else {
+                                        updateImplementCard(card.id, { imageSelectionMode: 'original' });
+                                      }
+                                    }
+                                  }}
+                                  className="w-full h-full object-contain"
+                                />
+                              ) : (
+                                <ImageIcon className="w-8 h-8 text-secondary/50" />
+                              )}
+                              {cardImgUrl && (
+                                <span className="absolute bottom-1.5 left-1.5 px-2 py-0.5 rounded-full bg-black/70 text-[10px] font-semibold text-white">
+                                  {effectiveCardMode === 'catalog'
+                                    ? t('Brand Photo')
+                                    : `${t('Photo')} #${(cardUploadedPreview?.index ?? card.imageIndex) + 1}`}
+                                </span>
+                              )}
+                            </div>
+
+                            {hasCardCatalog && hasCardUploaded && (
+                              <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg border border-line bg-table-subtle">
+                                <button
+                                  type="button"
+                                  onClick={() => updateImplementCard(card.id, { imageSelectionMode: 'original' })}
+                                  className={`px-2 py-1 rounded-md text-[10px] font-semibold ${
+                                    effectiveCardMode === 'original' ? 'bg-accent text-white' : 'text-secondary'
+                                  }`}
+                                >
+                                  {t('Uploaded')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => updateImplementCard(card.id, { imageSelectionMode: 'catalog' })}
+                                  className={`px-2 py-1 rounded-md text-[10px] font-semibold ${
+                                    effectiveCardMode === 'catalog' ? 'bg-accent text-white' : 'text-secondary'
+                                  }`}
+                                >
+                                  {t('Brand Photo')}
+                                </button>
+                              </div>
+                            )}
+
+                            {uploadedPreviews.length > 1 && (
+                              <div className="flex flex-wrap gap-1">
+                                {uploadedPreviews.map((pv) => {
+                                  const active =
+                                    effectiveCardMode === 'original' &&
+                                    (card.selectedMediaAssetId === pv.mediaAssetId ||
+                                      (!card.selectedMediaAssetId && pv.index === card.imageIndex));
+                                  return (
+                                    <button
+                                      key={pv.mediaAssetId}
+                                      type="button"
+                                      onClick={() =>
+                                        updateImplementCard(card.id, {
+                                          imageSelectionMode: 'original',
+                                          imageIndex: pv.index,
+                                          selectedMediaAssetId: pv.mediaAssetId,
+                                        })
+                                      }
+                                      className={`relative w-12 h-9 rounded-md overflow-hidden border-2 ${
+                                        active ? 'border-accent' : 'border-line'
+                                      }`}
+                                      title={pv.note || pv.fileName}
+                                    >
+                                      <img src={pv.storageUrl} alt={pv.fileName} className="w-full h-full object-cover" />
+                                      <span className="absolute bottom-0 left-0 px-0.5 bg-black/70 text-[8px] text-white">
+                                        #{pv.index + 1}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                            <div>
+                              <label className="block font-medium text-secondary mb-1">{t('Implement Category *')}</label>
+                              <SampleTextField
+                                type="text"
+                                list="ai-impl-masters"
+                                value={card.implementCategory}
+                                onChange={(e) => updateImplementCard(card.id, { implementCategory: e.target.value })}
+                                placeholder="e.g. Spring Cultivator, Rotavator"
+                                className={`w-full px-3 py-1.5 rounded-xl border bg-surface text-ink font-semibold ${
+                                  !card.implementCategory.trim() ? 'border-warning bg-warning/5' : 'border-line'
+                                }`}
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-medium text-secondary mb-1">{t('Implement Name *')}</label>
+                              <SampleTextField
+                                type="text"
+                                value={card.implementName}
+                                onChange={(e) => updateImplementCard(card.id, { implementName: e.target.value })}
+                                placeholder="e.g. Spring Cultivator"
+                                className={`w-full px-3 py-1.5 rounded-xl border bg-surface text-ink font-semibold ${
+                                  !card.implementName.trim() ? 'border-warning bg-warning/5' : 'border-line'
+                                }`}
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-medium text-secondary mb-1">{t('Compatible Vehicle')}</label>
+                              <SampleTextField
+                                type="text"
+                                list="ai-impl-vtypes"
+                                value={card.compatibleVehicleType}
+                                onChange={(e) => updateImplementCard(card.id, { compatibleVehicleType: e.target.value })}
+                                placeholder="e.g. Tractor"
+                                className="w-full px-3 py-1.5 rounded-xl border border-line bg-surface text-ink"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-medium text-secondary mb-1">{t('Ownership Type')}</label>
+                              <select
+                                value={card.ownershipType}
+                                onChange={(e) => updateImplementCard(card.id, { ownershipType: e.target.value })}
+                                className="w-full px-3 py-1.5 rounded-xl border border-line bg-surface text-ink"
+                              >
+                                <option value="Own">Own</option>
+                                <option value="Rental">Rental</option>
+                                <option value="Lease">Lease</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block font-medium text-secondary mb-1">
+                                {t('Count / Quantity')} <span className="text-[10px] text-accent-text">({t('auto IDs')})</span>
+                              </label>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => updateImplementCard(card.id, { count: Math.max(1, safeCount - 1) })}
+                                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg border border-line bg-table-subtle hover:bg-subtle flex items-center justify-center text-heading shrink-0"
+                                  aria-label={t('Decrease count')}
+                                >
+                                  <Minus className="w-3.5 h-3.5" />
+                                </button>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={20}
+                                  value={safeCount}
+                                  onChange={(e) => {
+                                    const parsed = parseInt(e.target.value, 10);
+                                    const nextCnt = Number.isFinite(parsed) ? Math.max(1, Math.min(20, parsed)) : 1;
+                                    updateImplementCard(card.id, { count: nextCnt });
+                                  }}
+                                  className="w-16 h-9 sm:h-8 px-2 text-center rounded-lg border border-line bg-surface text-ink font-bold"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => updateImplementCard(card.id, { count: Math.min(20, safeCount + 1) })}
+                                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg border border-line bg-table-subtle hover:bg-subtle flex items-center justify-center text-heading shrink-0"
+                                  aria-label={t('Increase count')}
+                                >
+                                  <Plus className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                            <div>
+                              <label className="block font-medium text-secondary mb-1">{t('Notes')}</label>
+                              <input
+                                type="text"
+                                value={card.notes}
+                                onChange={(e) => updateImplementCard(card.id, { notes: e.target.value })}
+                                placeholder="Specs / color / remarks"
+                                className="w-full px-3 py-1.5 rounded-xl border border-line bg-surface text-ink"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 pt-3 border-t border-line/70">
+                  <p className="text-[11px] text-secondary">
+                    {t('Codes are assigned automatically on save.')}
+                  </p>
+                  <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2">
+                    <Button size="sm" variant="outline" className="w-full sm:w-auto justify-center" onClick={onAttachToChat}>
+                      {t('Use in Chat')}
+                    </Button>
+                    <Button size="sm" className="w-full sm:w-auto justify-center" isLoading={preparingMeterSave} onClick={onPrepareSave}>
+                      {t('Continue to Confirm')} ({totalImplementCount})
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
               {/* Left Column: Brand Internet Photo / Uploaded Photo + Clean Highlights */}
               <div className="md:col-span-5 space-y-3">
@@ -1067,79 +1489,6 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                     </>
                   )}
 
-                  {reviewTargetAction === 'create_implement' && (
-                    <>
-                      <div>
-                        <label className="block font-medium text-secondary mb-1">
-                          {t('Implement Category *')}
-                        </label>
-                        <SampleTextField
-                          type="text"
-                          list="ai-impl-masters"
-                          value={reviewImplementCategory}
-                          onChange={(e) => onChangeImplementCategory(e.target.value)}
-                          placeholder="e.g. Plough Unit, Loader Bucket, Rail Wagon"
-                          className={`w-full px-3 py-2 rounded-xl border bg-surface text-ink font-semibold ${
-                            !reviewImplementCategory.trim() ? 'border-warning bg-warning/5' : 'border-line'
-                          }`}
-                        />
-                        <datalist id="ai-impl-masters">
-                          {Array.from(
-                            new Set([
-                              'Rotavator',
-                              'Kalappai',
-                              'Spring Cultivator',
-                              'Trailer',
-                              ...implementationMasters.map((m) => m.implementationName),
-                            ])
-                          ).map((name) => (
-                            <option key={name} value={name} />
-                          ))}
-                        </datalist>
-                      </div>
-                      <div>
-                        <label className="block font-medium text-secondary mb-1">{t('Implement Name *')}</label>
-                        <SampleTextField
-                          type="text"
-                          value={reviewImplementName}
-                          onChange={(e) => onChangeImplementName(e.target.value)}
-                          placeholder="e.g. Heavy Plough Unit, Loader Bucket L-20"
-                          className={`w-full px-3 py-2 rounded-xl border bg-surface text-ink font-semibold ${
-                            !reviewImplementName.trim() ? 'border-warning bg-warning/5' : 'border-line'
-                          }`}
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-medium text-secondary mb-1">{t('Compatible Vehicle')}</label>
-                        <SampleTextField
-                          type="text"
-                          list="ai-impl-vtypes"
-                          value={reviewCompatibleVehicleType}
-                          onChange={(e) => onChangeCompatibleVehicleType(e.target.value)}
-                          placeholder="e.g. Tractor or Train"
-                          className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink"
-                        />
-                        <datalist id="ai-impl-vtypes">
-                          {Array.from(new Set(vehicleTypes.map((vt) => vt.typeName))).map((name) => (
-                            <option key={name} value={name} />
-                          ))}
-                        </datalist>
-                      </div>
-                      <div>
-                        <label className="block font-medium text-secondary mb-1">{t('Ownership Type')}</label>
-                        <select
-                          value={reviewOwnershipType}
-                          onChange={(e) => onChangeOwnershipType(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-line bg-surface text-ink"
-                        >
-                          <option value="Own">Own</option>
-                          <option value="Rental">Rental</option>
-                          <option value="Lease">Lease</option>
-                        </select>
-                      </div>
-                    </>
-                  )}
-
                   {reviewTargetAction === 'create_expense' && (
                     <>
                       <div>
@@ -1338,6 +1687,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                 </div>
               </div>
             </div>
+            )}
           </div>
         )}
       </div>

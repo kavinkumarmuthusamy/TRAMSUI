@@ -8,6 +8,7 @@ import {
   AiConfirmActionResponseDto,
   AiConversationDto,
   AiFeedbackDto,
+  AiImplementBatchItemRequestDto,
   AiKeepAliveStatusDto,
   AiMessageDto,
   AiMeterAnalyzeResponseDto,
@@ -123,7 +124,8 @@ export const aiService = {
       | 'create_expense'
       | 'create_user'
       | 'create_vehicle'
-      | 'create_implement';
+      | 'create_implement'
+      | 'create_implements_batch';
     vehicleNumber?: string | null;
     vehicleCategoryName?: string | null;
     vehicleTypeName?: string | null;
@@ -138,6 +140,8 @@ export const aiService = {
     implementCategory?: string | null;
     implementName?: string | null;
     compatibleVehicleType?: string | null;
+    count?: number | null;
+    batchImplements?: AiImplementBatchItemRequestDto[];
     vehicleId?: number;
     readingValue?: number;
     maintenanceTypeId?: number | null;

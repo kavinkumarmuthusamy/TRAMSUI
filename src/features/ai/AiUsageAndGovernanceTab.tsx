@@ -273,11 +273,11 @@ export const AiUsageAndGovernanceTab: React.FC<AiUsageAndGovernanceTabProps> = (
 
       {openSources.length > 0 && (
         <Card
-          title="Live Open-Source Data APIs (0 LLM Tokens)"
-          subtitle="Zero-key public APIs integrated directly into TRAMS AI for weather, routing, PIN verification, VIN specs, knowledge, FX & holidays"
+          title="Connected Data Sources"
+          subtitle="Live weather, routing, PIN codes, vehicle specs, FX rates, and holidays."
           icon={<Globe className="w-4 h-4 text-accent-text" />}
         >
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
             {openSources.map((src) => (
               <div
                 key={src.source_id}

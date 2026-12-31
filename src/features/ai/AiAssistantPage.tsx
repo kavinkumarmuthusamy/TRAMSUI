@@ -65,7 +65,7 @@ import type {
 } from '@/types';
 import { extractErrorMessage } from '@/utils';
 import { AiMessageContent } from './AiMessageContent';
-import { AiMeterPhotoModal, type MeterPhotoTargetAction } from './AiMeterPhotoModal';
+import { AiMeterPhotoModal, type ImplementDraftCard, type MeterPhotoTargetAction } from './AiMeterPhotoModal';
 import { AiProposalCard } from './AiProposalCard';
 import { AiUsageAndGovernanceTab } from './AiUsageAndGovernanceTab';
 import { AiVoiceOverlay, type VoiceOverlayPhase } from './AiVoiceOverlay';
@@ -307,6 +307,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
   const [imageSelectionMode, setImageSelectionMode] = useState<'catalog' | 'original'>('catalog');
   const [selectedMediaAssetId, setSelectedMediaAssetId] = useState<number | null>(null);
   const [selectedCatalogImageUrl, setSelectedCatalogImageUrl] = useState<string>('');
+  const [implementCards, setImplementCards] = useState<ImplementDraftCard[]>([]);
 
   // Human-editable meter / bill / license / asset review fields (never auto-saved!)
   const [reviewVehicleId, setReviewVehicleId] = useState<string>('');
@@ -1039,13 +1040,67 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
       setAssetEnrichment(null);
       setAttachedMediaId(result.mediaAssetId);
       const kindLower = (result.detectedAssetKind || result.meterType || '').toLowerCase();
+      const isImpl = kindLower === 'implement' || meterKind === 'implement';
       const catalogUrl = result.catalogImageUrl || result.catalogImageCandidates?.[0] || '';
       setSelectedCatalogImageUrl(catalogUrl);
+      // Prefer user's actual uploaded photo by default for implements & when no verified brand photo matched
       const preferCatalog =
+        !isImpl &&
         Boolean(catalogUrl) &&
-        (kindLower === 'vehicle' || kindLower === 'implement' || meterKind === 'vehicle' || meterKind === 'implement');
+        (kindLower === 'vehicle' || meterKind === 'vehicle');
       setImageSelectionMode(preferCatalog ? 'catalog' : 'original');
       setSelectedMediaAssetId(result.mediaAssetId);
+
+      if (isImpl) {
+        const previews = result.imagePreviews || [];
+        if (result.detectedItems && result.detectedItems.length > 0) {
+          const cards: ImplementDraftCard[] = result.detectedItems.map((it, idx) => {
+            const matchedPreview = previews[it.imageIndex] || previews[idx] || previews[0];
+            const verifiedUrl = it.catalogImageUrl || it.catalogImageCandidates?.[0] || '';
+            const cands = Array.from(
+              new Set([verifiedUrl, ...(it.catalogImageCandidates || [])].filter((u) => u && u.startsWith('https://')))
+            ).slice(0, 4);
+            return {
+              id: `impl-${Date.now()}-${idx}`,
+              imageIndex: it.imageIndex ?? idx,
+              implementCategory: it.implementCategory || result.implementCategoryHint || '',
+              implementName: it.implementName || it.implementCategory || result.implementNameHint || '',
+              compatibleVehicleType: it.compatibleVehicleType || result.vehicleTypeHint || 'Tractor',
+              ownershipType: it.ownershipType || result.ownershipTypeHint || 'Own',
+              count: Math.max(1, Math.min(20, it.defaultCount || 1)),
+              notes: it.description || '',
+              imageSelectionMode: 'original',
+              selectedMediaAssetId: matchedPreview?.mediaAssetId ?? result.mediaAssetId,
+              catalogImageUrl: verifiedUrl,
+              catalogCandidates: cands,
+            };
+          });
+          setImplementCards(cards);
+        } else {
+          const verifiedUrl = result.catalogImageUrl || result.catalogImageCandidates?.[0] || '';
+          const cands = Array.from(
+            new Set([verifiedUrl, ...(result.catalogImageCandidates || [])].filter((u) => u && u.startsWith('https://')))
+          ).slice(0, 4);
+          setImplementCards([
+            {
+              id: `impl-${Date.now()}-0`,
+              imageIndex: result.primaryImageIndex ?? 0,
+              implementCategory: result.implementCategoryHint || '',
+              implementName: result.implementNameHint || result.documentTitle || '',
+              compatibleVehicleType: result.vehicleTypeHint || 'Tractor',
+              ownershipType: result.ownershipTypeHint || 'Own',
+              count: 1,
+              notes: result.assetDescriptionHint || '',
+              imageSelectionMode: 'original',
+              selectedMediaAssetId: result.mediaAssetId,
+              catalogImageUrl: verifiedUrl,
+              catalogCandidates: cands,
+            },
+          ]);
+        }
+      } else {
+        setImplementCards([]);
+      }
 
       setReviewVehicleId(result.matchedVehicleId ? String(result.matchedVehicleId) : '');
       setReviewReading(
@@ -1141,6 +1196,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
       setAttachedMediaId(null);
       setSelectedMediaAssetId(null);
       setMeterFileName('');
+      setImplementCards([]);
       if (!assetEnrichment) {
         setSelectedCatalogImageUrl('');
       }
@@ -1194,6 +1250,40 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         if (res.implementCategory) setReviewImplementCategory((prev) => (fromReviewPanel && prev.trim() ? prev : res.implementCategory!));
         if (res.implementName) setReviewImplementName((prev) => (fromReviewPanel && prev.trim() ? prev : res.implementName!));
         if (res.compatibleVehicleType) setReviewCompatibleVehicleType(res.compatibleVehicleType);
+        const cands = Array.from(
+          new Set([enrichedCatalogUrl, ...(res.catalogImageCandidates || [])].filter((u) => u && u.startsWith('https://')))
+        ).slice(0, 4);
+        setImplementCards((prev) => {
+          if (fromReviewPanel && prev.length > 0) {
+            return prev.map((c, idx) =>
+              idx === 0
+                ? {
+                    ...c,
+                    implementCategory: c.implementCategory.trim() || res.implementCategory || '',
+                    implementName: c.implementName.trim() || res.implementName || '',
+                    catalogImageUrl: enrichedCatalogUrl || c.catalogImageUrl,
+                    catalogCandidates: cands.length > 0 ? cands : c.catalogCandidates,
+                  }
+                : c
+            );
+          }
+          return [
+            {
+              id: `impl-${Date.now()}-0`,
+              imageIndex: 0,
+              implementCategory: res.implementCategory || '',
+              implementName: res.implementName || res.implementCategory || '',
+              compatibleVehicleType: res.compatibleVehicleType || 'Tractor',
+              ownershipType: res.ownershipTypeHint || 'Own',
+              count: 1,
+              notes: res.description || '',
+              imageSelectionMode: enrichedCatalogUrl ? 'catalog' : 'original',
+              selectedMediaAssetId: meterAnalysis?.mediaAssetId ?? null,
+              catalogImageUrl: enrichedCatalogUrl,
+              catalogCandidates: cands,
+            },
+          ];
+        });
       } else {
         setReviewTargetAction('create_vehicle');
         if (res.vehicleNumber) setReviewVehicleNumber((prev) => prev.trim() || res.vehicleNumber!);
@@ -1280,34 +1370,92 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
     }
 
     if (reviewTargetAction === 'create_implement') {
-      if (!reviewImplementCategory.trim() || !reviewImplementName.trim()) {
-        toast.warning('Please enter the Implement Category and Implement Name.');
+      const activeCards: ImplementDraftCard[] =
+        implementCards.length > 0
+          ? implementCards
+          : [
+              {
+                id: 'single-fallback',
+                imageIndex: 0,
+                implementCategory: reviewImplementCategory.trim(),
+                implementName: reviewImplementName.trim(),
+                compatibleVehicleType: reviewCompatibleVehicleType.trim() || 'Tractor',
+                ownershipType: reviewOwnershipType || 'Own',
+                count: 1,
+                notes: reviewNotes.trim(),
+                imageSelectionMode,
+                selectedMediaAssetId: selectedMediaAssetId ?? meterAnalysis?.mediaAssetId ?? attachedMediaId,
+                catalogImageUrl: selectedCatalogImageUrl,
+                catalogCandidates: [],
+              },
+            ];
+
+      const badIdx = activeCards.findIndex((c) => !c.implementCategory.trim() && !c.implementName.trim());
+      if (badIdx >= 0) {
+        toast.warning(`Implement card #${badIdx + 1}: please enter Implement Category or Name.`);
         return;
       }
+      const totalAssets = activeCards.reduce((sum, c) => sum + Math.max(1, Math.min(20, Math.round(c.count || 1))), 0);
+      if (totalAssets > 20) {
+        toast.warning('Maximum 20 total implement assets can be created at once.');
+        return;
+      }
+
       setPreparingMeterSave(true);
       try {
-        const proposal = (await aiService.prepareMeterSave({
-          conversationId: activeConversationId,
-          mediaAssetId: meterAnalysis?.mediaAssetId ?? attachedMediaId,
-          selectedMediaAssetId:
-            imageSelectionMode === 'original' ? (selectedMediaAssetId ?? meterAnalysis?.mediaAssetId ?? undefined) : undefined,
-          imageSelectionMode,
-          imageUrl: imageSelectionMode === 'catalog' ? (selectedCatalogImageUrl || undefined) : undefined,
-          targetAction: 'create_implement',
-          implementCategory: reviewImplementCategory.trim(),
-          implementName: reviewImplementName.trim(),
-          compatibleVehicleType: reviewCompatibleVehicleType.trim() || 'Tractor',
-          ownershipType: reviewOwnershipType || 'Own',
-          notes: reviewNotes.trim() || undefined,
-        })) as AiActionProposalDto;
+        let proposal: AiActionProposalDto;
+        if (activeCards.length === 1) {
+          const card = activeCards[0];
+          const safeCount = Math.max(1, Math.min(20, Math.round(card.count || 1)));
+          proposal = (await aiService.prepareMeterSave({
+            conversationId: activeConversationId,
+            mediaAssetId: meterAnalysis?.mediaAssetId ?? attachedMediaId,
+            selectedMediaAssetId:
+              card.imageSelectionMode === 'original'
+                ? (card.selectedMediaAssetId ?? meterAnalysis?.mediaAssetId ?? undefined)
+                : undefined,
+            imageSelectionMode: card.imageSelectionMode,
+            imageUrl: card.imageSelectionMode === 'catalog' ? (card.catalogImageUrl || undefined) : undefined,
+            targetAction: 'create_implement',
+            implementCategory: card.implementCategory.trim() || card.implementName.trim(),
+            implementName: card.implementName.trim() || card.implementCategory.trim(),
+            compatibleVehicleType: card.compatibleVehicleType.trim() || 'Tractor',
+            ownershipType: card.ownershipType || 'Own',
+            count: safeCount,
+            notes: card.notes.trim() || undefined,
+          })) as AiActionProposalDto;
+        } else {
+          proposal = (await aiService.prepareMeterSave({
+            conversationId: activeConversationId,
+            targetAction: 'create_implements_batch',
+            batchImplements: activeCards.map((card) => ({
+              implementCategory: card.implementCategory.trim() || card.implementName.trim(),
+              implementName: card.implementName.trim() || card.implementCategory.trim(),
+              compatibleVehicleType: card.compatibleVehicleType.trim() || 'Tractor',
+              ownershipType: card.ownershipType || 'Own',
+              count: Math.max(1, Math.min(20, Math.round(card.count || 1))),
+              selectedMediaAssetId:
+                card.imageSelectionMode === 'original'
+                  ? (card.selectedMediaAssetId ?? meterAnalysis?.mediaAssetId ?? undefined)
+                  : undefined,
+              imageSelectionMode: card.imageSelectionMode,
+              imageUrl: card.imageSelectionMode === 'catalog' ? (card.catalogImageUrl || undefined) : undefined,
+              notes: card.notes.trim() || undefined,
+            })),
+          })) as AiActionProposalDto;
+        }
         setActiveProposal(proposal);
         setActiveConversationId(proposal.conversationId);
         setLastExecutionResult(null);
         setMeterModalOpen(false);
-        toast.success('New Implement confirmation card ready. Review details & photo, then confirm.');
+        toast.success(
+          totalAssets > 1
+            ? `Confirmation ready for ${totalAssets} implement assets (unique IMP codes auto-generated).`
+            : 'New Implement confirmation card ready. Review details & photo, then confirm.'
+        );
         return;
       } catch (err) {
-        toast.error(extractErrorMessage(err, 'Unable to prepare new implement preview.'));
+        toast.error(extractErrorMessage(err, 'Unable to prepare implement preview.'));
       } finally {
         setPreparingMeterSave(false);
       }
@@ -2366,6 +2514,8 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         onChangeSelectedMediaAssetId={setSelectedMediaAssetId}
         selectedCatalogImageUrl={selectedCatalogImageUrl}
         onChangeSelectedCatalogImageUrl={setSelectedCatalogImageUrl}
+        implementCards={implementCards}
+        onChangeImplementCards={setImplementCards}
         vehicles={vehicles}
         maintenanceTypes={maintenanceTypes}
         vehicleCategories={vehicleCategories}
