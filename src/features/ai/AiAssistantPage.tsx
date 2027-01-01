@@ -86,6 +86,21 @@ interface UiChatMessage extends AiMessageDto {
   savedToLocalAi?: boolean;
 }
 
+const unwrapCatalogImageUrl = (rawUrl?: string | null): string | undefined => {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.pathname.endsWith('/api/v1/catalog-image')) {
+      const target = parsed.searchParams.get('url')?.trim();
+      if (target && target.startsWith('https://')) return target;
+    }
+  } catch {
+    // Keep trimmed URL as-is when not a parseable proxy URL
+  }
+  return trimmed;
+};
+
 const LANGUAGE_OPTIONS = [
   { value: 'tanglish', label: 'Tanglish (TA + EN)', voiceLang: 'en-IN' },
   { value: 'en', label: 'English', voiceLang: 'en-IN' },
@@ -1376,7 +1391,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
           selectedMediaAssetId:
             imageSelectionMode === 'original' ? (selectedMediaAssetId ?? meterAnalysis?.mediaAssetId ?? undefined) : undefined,
           imageSelectionMode,
-          imageUrl: imageSelectionMode === 'catalog' ? (selectedCatalogImageUrl || undefined) : undefined,
+          imageUrl: imageSelectionMode === 'catalog' ? unwrapCatalogImageUrl(selectedCatalogImageUrl) : undefined,
           targetAction: 'create_vehicle',
           vehicleNumber: reviewVehicleNumber.trim().toUpperCase(),
           vehicleCategoryName: reviewVehicleCategory.trim() || undefined,
@@ -1453,7 +1468,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                 ? (card.selectedMediaAssetId ?? meterAnalysis?.mediaAssetId ?? undefined)
                 : undefined,
             imageSelectionMode: card.imageSelectionMode,
-            imageUrl: card.imageSelectionMode === 'catalog' ? (card.catalogImageUrl || undefined) : undefined,
+            imageUrl: card.imageSelectionMode === 'catalog' ? unwrapCatalogImageUrl(card.catalogImageUrl) : undefined,
             targetAction: 'create_implement',
             implementCategory: card.implementCategory.trim() || card.implementName.trim(),
             implementName: card.implementName.trim() || card.implementCategory.trim(),
@@ -1477,7 +1492,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                   ? (card.selectedMediaAssetId ?? meterAnalysis?.mediaAssetId ?? undefined)
                   : undefined,
               imageSelectionMode: card.imageSelectionMode,
-              imageUrl: card.imageSelectionMode === 'catalog' ? (card.catalogImageUrl || undefined) : undefined,
+              imageUrl: card.imageSelectionMode === 'catalog' ? unwrapCatalogImageUrl(card.catalogImageUrl) : undefined,
               notes: card.notes.trim() || undefined,
             })),
           })) as AiActionProposalDto;

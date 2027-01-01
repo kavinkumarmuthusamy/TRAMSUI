@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
@@ -272,6 +272,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
   const { t } = useTranslation();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const appendFileRef = useRef<HTMLInputElement | null>(null);
+  const [findingCardId, setFindingCardId] = useState<string | null>(null);
 
   const effectiveImplementCards = useMemo<ImplementDraftCard[]>(() => {
     if (implementCards.length > 0) return implementCards;
@@ -827,6 +828,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                                 <img
                                   src={cardImgUrl}
                                   alt={card.implementName || `Implement ${cardIdx + 1}`}
+                                  referrerPolicy="no-referrer"
                                   onError={() => {
                                     if (effectiveCardMode === 'catalog') {
                                       const nextCand = activeBucket.find((u) => u !== cardImgUrl);
@@ -852,12 +854,18 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                               {onRefreshImplementCardPhotos && (
                                 <button
                                   type="button"
-                                  onClick={() => void onRefreshImplementCardPhotos(card)}
+                                  disabled={findingCardId === card.id}
+                                  onClick={() => {
+                                    setFindingCardId(card.id);
+                                    void onRefreshImplementCardPhotos(card).finally(() => {
+                                      setFindingCardId((cur) => (cur === card.id ? null : cur));
+                                    });
+                                  }}
                                   title={t('Find standalone & with-vehicle photos')}
-                                  className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-full bg-black/70 hover:bg-black/85 text-[10px] font-semibold text-white inline-flex items-center gap-1"
+                                  className="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded-full bg-black/70 hover:bg-black/85 text-[10px] font-semibold text-white inline-flex items-center gap-1 disabled:opacity-60"
                                 >
-                                  <RefreshCw className="w-2.5 h-2.5" />
-                                  {t('Find')}
+                                  <RefreshCw className={`w-2.5 h-2.5 ${findingCardId === card.id ? 'animate-spin' : ''}`} />
+                                  {findingCardId === card.id ? t('Finding...') : t('Find')}
                                 </button>
                               )}
                             </div>
@@ -935,7 +943,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                                         selected ? 'border-accent' : 'border-line'
                                       }`}
                                     >
-                                      <img src={candUrl} alt={`Option ${cIdx + 1}`} className="w-full h-full object-contain" />
+                                      <img src={candUrl} alt={`Option ${cIdx + 1}`} referrerPolicy="no-referrer" className="w-full h-full object-contain" />
                                     </button>
                                   );
                                 })}
@@ -1138,6 +1146,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                         <img
                           src={largePreviewUrl}
                           alt={highlightTitle || meterFileName || 'Asset preview'}
+                          referrerPolicy="no-referrer"
                           onError={() => {
                             if (effectiveImageMode === 'catalog') {
                               const nextFallback = catalogCandidates.find((u) => u !== largePreviewUrl);
@@ -1198,7 +1207,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                                     : 'border-line hover:border-line-strong'
                                 }`}
                               >
-                                <img src={candUrl} alt={`Brand option ${idx + 1}`} className="w-full h-full object-cover" />
+                                <img src={candUrl} alt={`Brand option ${idx + 1}`} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                                 {isSelected && (
                                   <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-accent text-white flex items-center justify-center">
                                     <Check className="w-2.5 h-2.5" />
