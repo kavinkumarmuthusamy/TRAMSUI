@@ -363,25 +363,13 @@ export const TramsBrandAuthShell: React.FC<TramsBrandAuthShellProps> = ({
 
   const [activeVehicleIdx, setActiveVehicleIdx] = useState(0);
 
-  // Preload all transparent vehicle cutouts to prevent flicker on transitions
+  // Auto-rotate every 6s (keeps gentle opacity swap even under reduced motion; resets timer on dot click)
   useEffect(() => {
-    HERO_VEHICLES.forEach((v) => {
-      const vehicleImg = new Image();
-      vehicleImg.src = v.src;
-    });
-  }, []);
-
-  // Gentle auto-rotation every 6s (disabled when user prefers reduced motion)
-  useEffect(() => {
-    if (reduce) {
-      setActiveVehicleIdx(0);
-      return;
-    }
     const id = window.setInterval(() => {
       setActiveVehicleIdx((prev) => (prev + 1) % HERO_VEHICLES.length);
     }, VEHICLE_ROTATE_MS);
     return () => window.clearInterval(id);
-  }, [reduce]);
+  }, [activeVehicleIdx]);
 
   const activeVehicle = HERO_VEHICLES[activeVehicleIdx];
 
@@ -604,52 +592,39 @@ export const TramsBrandAuthShell: React.FC<TramsBrandAuthShellProps> = ({
               <ellipse cx="825" cy="685" rx="260" ry="155" fill="url(#tramsDarkThemeLift)" />
             )}
 
-            {/* Dual-layer grounded shadow (ambient body + tight tire contact) synchronized to active vehicle */}
-            <AnimatePresence mode="sync" initial={false}>
-              <motion.g
-                key={`shadow-${activeVehicle.id}`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: reduce ? 0.2 : 0.75, ease }}
-                style={{
-                  transformOrigin: `${activeVehicle.shadowCx}px ${activeVehicle.shadowCy}px`,
-                }}
-              >
-                <ellipse
-                  cx={activeVehicle.shadowCx}
-                  cy={activeVehicle.shadowCy + 4}
-                  rx={activeVehicle.shadowRx * 1.12}
-                  ry={activeVehicle.bodyShadowRy}
-                  fill="url(#tramsBodyShadow)"
-                />
-                <motion.ellipse
-                  cx={activeVehicle.shadowCx}
-                  cy={activeVehicle.shadowCy}
-                  rx={activeVehicle.shadowRx * 0.92}
-                  ry={activeVehicle.contactShadowRy}
-                  fill="url(#tramsTireShadow)"
+            {/* Dual-layer grounded shadows (all mounted eagerly for reliable cross-browser transitions) */}
+            {HERO_VEHICLES.map((v, idx) => {
+              const isActive = idx === activeVehicleIdx;
+              return (
+                <g
+                  key={`shadow-${v.id}`}
                   style={{
-                    transformOrigin: `${activeVehicle.shadowCx}px ${activeVehicle.shadowCy}px`,
+                    opacity: isActive ? 1 : 0,
+                    transition: reduce
+                      ? 'opacity 250ms ease'
+                      : 'opacity 750ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    transformOrigin: `${v.shadowCx}px ${v.shadowCy}px`,
                   }}
-                  animate={
-                    reduce
-                      ? undefined
-                      : {
-                        scaleX: [1, 0.988, 1.008, 0.994, 1],
-                        opacity: [0.95, 0.87, 1, 0.9, 0.95],
-                      }
-                  }
-                  transition={
-                    reduce
-                      ? undefined
-                      : { duration: 4.4, repeat: Infinity, ease: 'easeInOut' }
-                  }
-                />
-              </motion.g>
-            </AnimatePresence>
+                >
+                  <ellipse
+                    cx={v.shadowCx}
+                    cy={v.shadowCy + 4}
+                    rx={v.shadowRx * 1.12}
+                    ry={v.bodyShadowRy}
+                    fill="url(#tramsBodyShadow)"
+                  />
+                  <ellipse
+                    cx={v.shadowCx}
+                    cy={v.shadowCy}
+                    rx={v.shadowRx * 0.92}
+                    ry={v.contactShadowRy}
+                    fill="url(#tramsTireShadow)"
+                  />
+                </g>
+              );
+            })}
 
-            {/* Smooth crossfade + restrained scale/position transition anchored at the shared ground baseline */}
+            {/* All 4 public vehicle cutouts mounted eagerly inside SVG (no AnimatePresence SVG bugs) */}
             <motion.g
               style={{
                 transformOrigin: `${activeVehicle.shadowCx}px ${activeVehicle.shadowCy}px`,
@@ -667,36 +642,34 @@ export const TramsBrandAuthShell: React.FC<TramsBrandAuthShellProps> = ({
                   : { duration: 4.4, repeat: Infinity, ease: 'easeInOut' }
               }
             >
-              <AnimatePresence mode="sync" initial={false}>
-                <motion.image
-                  key={activeVehicle.id}
-                  href={activeVehicle.src}
-                  x={activeVehicle.x}
-                  y={activeVehicle.y}
-                  width={activeVehicle.width}
-                  height={activeVehicle.height}
-                  preserveAspectRatio="xMidYMax meet"
-                  style={{
-                    transformOrigin: `${activeVehicle.shadowCx}px ${activeVehicle.shadowCy}px`,
-                  }}
-                  initial={
-                    reduce
-                      ? { opacity: 0 }
-                      : { opacity: 0, x: -12, scale: 0.988 }
-                  }
-                  animate={{ opacity: 1, x: 0, scale: 1 }}
-                  exit={
-                    reduce
-                      ? { opacity: 0 }
-                      : { opacity: 0, x: 8, scale: 1.006 }
-                  }
-                  transition={{
-                    opacity: { duration: reduce ? 0.2 : 0.8, ease },
-                    x: { duration: reduce ? 0.2 : 0.9, ease },
-                    scale: { duration: reduce ? 0.2 : 0.9, ease },
-                  }}
-                />
-              </AnimatePresence>
+              {HERO_VEHICLES.map((v, idx) => {
+                const isActive = idx === activeVehicleIdx;
+                return (
+                  <image
+                    key={v.id}
+                    href={v.src}
+                    xlinkHref={v.src}
+                    x={v.x}
+                    y={v.y}
+                    width={v.width}
+                    height={v.height}
+                    preserveAspectRatio="xMidYMax meet"
+                    style={{
+                      opacity: isActive ? 1 : 0,
+                      transform: reduce
+                        ? 'none'
+                        : isActive
+                          ? 'translateX(0px) scale(1)'
+                          : 'translateX(-10px) scale(0.99)',
+                      transformOrigin: `${v.shadowCx}px ${v.shadowCy}px`,
+                      transition: reduce
+                        ? 'opacity 250ms ease'
+                        : 'opacity 750ms cubic-bezier(0.22, 1, 0.36, 1), transform 850ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      pointerEvents: 'none',
+                    }}
+                  />
+                );
+              })}
             </motion.g>
           </motion.g>
 
@@ -888,37 +861,35 @@ export const TramsBrandAuthShell: React.FC<TramsBrandAuthShellProps> = ({
               </div>
             </div>
 
-            {!reduce && (
-              <div
-                className="flex shrink-0 items-center"
-                role="tablist"
-                aria-label="Vehicle showcase"
-              >
-                {HERO_VEHICLES.map((v, idx) => {
-                  const isActive = idx === activeVehicleIdx;
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      aria-label={`${v.label} — ${v.category}`}
-                      onClick={() => setActiveVehicleIdx(idx)}
-                      className="flex h-7 items-center justify-center px-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-full"
-                    >
-                      <span
-                        className={cn(
-                          'block h-1.5 rounded-full transition-all duration-300',
-                          isActive
-                            ? 'w-5 bg-accent'
-                            : 'w-1.5 bg-heading/20 hover:bg-heading/40'
-                        )}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <div
+              className="flex shrink-0 items-center"
+              role="tablist"
+              aria-label="Vehicle showcase"
+            >
+              {HERO_VEHICLES.map((v, idx) => {
+                const isActive = idx === activeVehicleIdx;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`${v.label} — ${v.category}`}
+                    onClick={() => setActiveVehicleIdx(idx)}
+                    className="flex h-7 items-center justify-center px-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-full"
+                  >
+                    <span
+                      className={cn(
+                        'block h-1.5 rounded-full transition-all duration-300',
+                        isActive
+                          ? 'w-5 bg-accent'
+                          : 'w-1.5 bg-heading/20 hover:bg-heading/40'
+                      )}
+                    />
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Short, understated product tagline completing the left hero composition */}
@@ -971,45 +942,34 @@ export const TramsBrandAuthShell: React.FC<TramsBrandAuthShellProps> = ({
                   : 'radial-gradient(ellipse at center, rgb(var(--trams-sidebar)) 0%, transparent 72%)',
               }}
             />
-            <AnimatePresence mode="sync" initial={false}>
-              <motion.img
-                key={activeVehicle.id}
-                src={activeVehicle.src}
-                alt={`${activeVehicle.label} — ${activeVehicle.category}`}
-                draggable={false}
-                initial={
-                  reduce
-                    ? { opacity: 0 }
-                    : {
-                      opacity: 0,
-                      x: -12,
-                      scale:
-                        ('mobileScale' in activeVehicle ? activeVehicle.mobileScale : 1) * 0.985,
-                    }
-                }
-                animate={{
-                  opacity: 1,
-                  x: 0,
-                  scale: 'mobileScale' in activeVehicle ? activeVehicle.mobileScale : 1,
-                }}
-                exit={
-                  reduce
-                    ? { opacity: 0 }
-                    : {
-                      opacity: 0,
-                      x: 10,
-                      scale:
-                        ('mobileScale' in activeVehicle ? activeVehicle.mobileScale : 1) * 1.008,
-                    }
-                }
-                transition={{
-                  opacity: { duration: reduce ? 0.2 : 0.75, ease },
-                  x: { duration: reduce ? 0.2 : 0.85, ease },
-                  scale: { duration: reduce ? 0.2 : 0.85, ease },
-                }}
-                className="absolute z-10 max-h-full w-auto max-w-[232px] object-contain sm:max-w-[292px] md:max-w-[340px]"
-              />
-            </AnimatePresence>
+            {HERO_VEHICLES.map((v, idx) => {
+              const isActive = idx === activeVehicleIdx;
+              const baseScale = 'mobileScale' in v ? v.mobileScale : 1;
+              return (
+                <img
+                  key={v.id}
+                  src={v.src}
+                  alt={`${v.label} — ${v.category}`}
+                  aria-hidden={!isActive}
+                  loading="eager"
+                  decoding="async"
+                  draggable={false}
+                  style={{
+                    opacity: isActive ? 1 : 0,
+                    transform: reduce
+                      ? `scale(${baseScale})`
+                      : isActive
+                        ? `translateX(0px) scale(${baseScale})`
+                        : `translateX(-10px) scale(${baseScale * 0.985})`,
+                    transition: reduce
+                      ? 'opacity 250ms ease'
+                      : 'opacity 750ms cubic-bezier(0.22, 1, 0.36, 1), transform 850ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    pointerEvents: 'none',
+                  }}
+                  className="absolute z-10 max-h-full w-auto max-w-[232px] object-contain sm:max-w-[292px] md:max-w-[340px]"
+                />
+              );
+            })}
           </div>
 
           {/* Left Hero spacer keeps vertical alignment balanced */}
