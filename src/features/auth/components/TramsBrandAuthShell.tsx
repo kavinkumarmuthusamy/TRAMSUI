@@ -82,6 +82,21 @@ const HERO_VEHICLES = [
     bodyShadowRy: 19,
     contactShadowRy: 9,
   },
+  {
+    id: 'car',
+    label: 'Car',
+    category: 'Executive & Cab Fleet',
+    src: '/assets/trams-cutout-car.png',
+    x: 570,
+    y: 560,
+    width: 500,
+    height: 250,
+    shadowCx: 818,
+    shadowCy: 794,
+    shadowRx: 214,
+    bodyShadowRy: 18,
+    contactShadowRy: 9,
+  },
 ] as const;
 
 const VEHICLE_ROTATE_MS = 6000;
