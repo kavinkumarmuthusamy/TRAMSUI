@@ -7,6 +7,7 @@ import {
   AiChatResponseDto,
   AiConfirmActionResponseDto,
   AiConversationDto,
+  AiExcelAnalyzeResponseDto,
   AiFeedbackDto,
   AiImplementBatchItemRequestDto,
   AiKeepAliveStatusDto,
@@ -230,6 +231,39 @@ export const aiService = {
 
   async lookupOpenData(payload: AiOpenDataLookupRequestDto): Promise<AiOpenDataLookupResponseDto> {
     const res = await api.post<ApiResponse<AiOpenDataLookupResponseDto>>('/ai/open-data/lookup', payload);
+    return res.data.data;
+  },
+
+  async analyzeExcel(params: {
+    file: File;
+    sheetName?: string;
+    targetModule?: string;
+    columnMapping?: Record<string, string>;
+  }): Promise<AiExcelAnalyzeResponseDto> {
+    const form = new FormData();
+    form.append('file', params.file);
+    if (params.sheetName) form.append('sheetName', params.sheetName);
+    if (params.targetModule) form.append('targetModule', params.targetModule);
+    if (params.columnMapping && Object.keys(params.columnMapping).length > 0) {
+      form.append('columnMappingJson', JSON.stringify(params.columnMapping));
+    }
+    const res = await api.post<ApiResponse<AiExcelAnalyzeResponseDto>>('/ai/excel/analyze', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 95000,
+    });
+    return res.data.data;
+  },
+
+  async prepareExcelImport(payload: {
+    conversationId?: number | null;
+    fileName: string;
+    sheetName?: string;
+    targetModule: string;
+    rows: Record<string, unknown>[];
+  }): Promise<AiActionProposalDto> {
+    const res = await api.post<ApiResponse<AiActionProposalDto>>('/ai/excel/prepare-import', payload, {
+      timeout: 95000,
+    });
     return res.data.data;
   },
 };

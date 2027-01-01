@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookmarkCheck,
   Camera,
+  FileSpreadsheet,
   Maximize2,
   MessageSquare,
   MessageSquarePlus,
@@ -65,6 +66,7 @@ import type {
 } from '@/types';
 import { extractErrorMessage, formatShortDateTime } from '@/utils';
 import { AiMessageContent } from './AiMessageContent';
+import { AiExcelImportModal } from './AiExcelImportModal';
 import { AiMeterPhotoModal, type ImplementDraftCard, type MeterPhotoTargetAction } from './AiMeterPhotoModal';
 import { AiProposalCard } from './AiProposalCard';
 import { AiUsageAndGovernanceTab } from './AiUsageAndGovernanceTab';
@@ -304,6 +306,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
 
   // Meter photo & progressive AI asset enrichment state
   const [meterModalOpen, setMeterModalOpen] = useState<boolean>(false);
+  const [excelModalOpen, setExcelModalOpen] = useState<boolean>(false);
   const [meterKind, setMeterKind] = useState<string>('auto');
   const [meterVehicleHint, setMeterVehicleHint] = useState<string>('');
   const [enrichmentClue, setEnrichmentClue] = useState<string>('');
@@ -2366,6 +2369,15 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                     <Camera className="w-4 h-4" />
                   </button>
 
+                  <button
+                    type="button"
+                    onClick={() => setExcelModalOpen(true)}
+                    title={t('Upload Excel (.xlsx) or CSV to bulk add records')}
+                    className="w-7 h-7 sm:w-9 sm:h-9 rounded-full hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading shrink-0 transition-colors"
+                  >
+                    <FileSpreadsheet className="w-4 h-4" />
+                  </button>
+
                   {dictateSupported && (
                     <button
                       type="button"
@@ -2657,6 +2669,20 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                     : `${meterAnalysis?.meterType || 'asset'}: ${reviewReading || meterAnalysis?.readingValue || ''} ${meterAnalysis?.unit || ''}`;
           setInputText((prev) => (prev.trim() ? prev : `Check details & onboard (${summaryTxt})`));
           setMeterModalOpen(false);
+        }}
+      />
+      <AiExcelImportModal
+        open={excelModalOpen}
+        conversationId={activeConversationId}
+        onClose={() => setExcelModalOpen(false)}
+        onProposalReady={(proposal) => {
+          setActiveProposal(proposal);
+          setActiveConversationId(proposal.conversationId);
+          setLastExecutionResult(null);
+          if (autoSpeak) {
+            setVoiceConfirmArmed(true);
+            speakProposalAndArmVoice(proposal, true);
+          }
         }}
       />
     </div>

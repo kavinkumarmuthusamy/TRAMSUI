@@ -1508,3 +1508,48 @@ export interface AiOpenDataLookupResponseDto {
   data: Record<string, unknown>;
   message?: string | null;
 }
+
+export type AiExcelModuleKey =
+  | 'expenses'
+  | 'vehicles'
+  | 'implements'
+  | 'clients'
+  | 'drivers'
+  | 'rate_cards'
+  | 'maintenance';
+
+export interface AiExcelFieldDefDto {
+  key: string;
+  label: string;
+  required: boolean;
+  data_type: string;
+}
+
+export interface AiExcelParsedRowDto {
+  row_index: number;
+  raw: Record<string, string>;
+  mapped: Record<string, unknown>;
+  is_valid: boolean;
+  errors: string[];
+}
+
+export interface AiExcelAnalyzeResponseDto {
+  file_name: string;
+  sheets: string[];
+  selected_sheet: string;
+  columns: string[];
+  detected_module: AiExcelModuleKey | string;
+  module_label: string;
+  required_menu_key: string;
+  module_confidence: number;
+  column_mapping: Record<string, string>;
+  available_fields: AiExcelFieldDefDto[];
+  rows: AiExcelParsedRowDto[];
+  total_rows: number;
+  valid_rows: number;
+  invalid_rows: number;
+  max_confirm_batch: number;
+  injection_detected: boolean;
+  warnings: string[];
+  canImportModule: boolean;
+}
