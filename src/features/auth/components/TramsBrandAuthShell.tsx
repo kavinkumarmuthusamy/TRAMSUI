@@ -14,10 +14,6 @@ import {
   Layers,
   Tractor,
 } from 'lucide-react';
-import tractorCutoutPng from '@/assets/images/trams-cutout-tractor.png';
-import jcbCutoutPng from '@/assets/images/trams-cutout-jcb.png';
-import truckCutoutPng from '@/assets/images/trams-cutout-truck.png';
-import busCutoutPng from '@/assets/images/trams-cutout-bus.png';
 import { APP_NAME, DEFAULT_THEME } from '@/constants';
 import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
@@ -29,7 +25,7 @@ const HERO_VEHICLES = [
     id: 'tractor',
     label: 'Tractor',
     category: 'Agricultural Operations',
-    src: tractorCutoutPng,
+    src: '/assets/trams-cutout-tractor.png',
     x: 592,
     y: 473,
     width: 456,
@@ -44,7 +40,7 @@ const HERO_VEHICLES = [
     id: 'jcb',
     label: 'JCB',
     category: 'Construction & Earthwork',
-    src: jcbCutoutPng,
+    src: '/assets/trams-cutout-jcb.png',
     x: 554,
     y: 414,
     width: 600,
@@ -60,7 +56,7 @@ const HERO_VEHICLES = [
     id: 'truck',
     label: 'Truck',
     category: 'Goods Transportation',
-    src: truckCutoutPng,
+    src: '/assets/trams-cutout-truck.png',
     x: 562,
     y: 487,
     width: 516,
@@ -75,7 +71,7 @@ const HERO_VEHICLES = [
     id: 'bus',
     label: 'Bus',
     category: 'Passenger Transportation',
-    src: busCutoutPng,
+    src: '/assets/trams-cutout-bus.png',
     x: 550,
     y: 535,
     width: 540,
