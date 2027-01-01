@@ -1,9 +1,54 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Mic, Pencil, Save, X } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formatShortDateTime } from '@/utils';
-import type { AiActionProposalDto } from '@/types';
+import type { AiActionProposalDto, AiEditableFieldDto } from '@/types';
+
+const stripMasterSuffix = (val?: string | null): string =>
+  (val ?? '').replace(/\s*\((?:new(?:\s+master)?)\)\s*$/i, '').trim();
+
+const normalizeFieldLabel = (key: string, label: string): string => {
+  if (key === 'implementCategory' && label.toLowerCase() === 'implementation master') {
+    return 'Category';
+  }
+  if (key === 'compatibleVehicleType' && label.toLowerCase() === 'compatible vehicle type') {
+    return 'Compatible Vehicle';
+  }
+  return label;
+};
+
+const getMatchedPreviewValue = (proposal: AiActionProposalDto, key: string): string | null => {
+  const findChange = (...fieldNames: string[]) =>
+    proposal.changes.find((c) => fieldNames.some((n) => c.field.trim().toLowerCase() === n.toLowerCase()))?.after;
+
+  const ownStatus = findChange('Ownership / Status');
+  const [ownPart, statusPart] = (ownStatus ?? '').split('/').map((s) => s.trim());
+
+  switch (key) {
+    case 'implementCategory':
+      return stripMasterSuffix(findChange('Category')) || null;
+    case 'categoryName':
+      return stripMasterSuffix(findChange('Category')) || null;
+    case 'typeName':
+      return stripMasterSuffix(findChange('Vehicle Type')) || null;
+    case 'brandName':
+      return stripMasterSuffix(findChange('Brand')) || null;
+    case 'fuelName':
+      return stripMasterSuffix(findChange('Fuel Type')) || null;
+    case 'count': {
+      const qty = findChange('Quantity / Count');
+      return qty && /^\d+$/.test(qty.trim()) ? qty.trim() : null;
+    }
+    case 'ownershipType':
+      return ownPart || null;
+    case 'status':
+    case 'vehicleStatus':
+      return statusPart || null;
+    default:
+      return null;
+  }
+};
 
 interface AiProposalCardProps {
   proposal: AiActionProposalDto;
@@ -36,21 +81,52 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [draftValues, setDraftValues] = useState<Record<string, string>>({});
 
+  // Reconcile editable fields with Preview table labels & resolved DB master names
+  const effectiveEditableFields = useMemo<AiEditableFieldDto[]>(() => {
+    const base = (proposal.editableFields || []).map((f) => ({
+      ...f,
+      label: normalizeFieldLabel(f.key, f.label),
+    }));
+    const hasCount = base.some((f) => f.key === 'count');
+    const previewCount = getMatchedPreviewValue(proposal, 'count');
+    if (!hasCount && previewCount !== null) {
+      const insertAt = Math.min(2, base.length);
+      base.splice(insertAt, 0, {
+        key: 'count',
+        label: 'Quantity / Count',
+        inputType: 'number',
+        value: previewCount,
+      });
+    }
+    return base;
+  }, [proposal]);
+
+  const savedPhotoLabel = useMemo(
+    () =>
+      proposal.changes.find((c) => {
+        const name = c.field.trim().toLowerCase();
+        return name === 'saved photo' || name === 'saved vehicle photo';
+      })?.after ?? null,
+    [proposal.changes]
+  );
+
   useEffect(() => {
     setIsEditing(false);
     const initial: Record<string, string> = {};
-    for (const f of proposal.editableFields || []) {
-      initial[f.key] = f.value ?? '';
+    for (const f of effectiveEditableFields) {
+      const matchedPreview = getMatchedPreviewValue(proposal, f.key);
+      // Prefer the resolved DB value shown in Preview so Edit matches Preview identically
+      initial[f.key] = matchedPreview ?? f.value ?? '';
     }
     setDraftValues(initial);
-  }, [proposal.proposalId, proposal.editableFields]);
+  }, [proposal.proposalId, effectiveEditableFields, proposal]);
 
-  const canEdit = !proposal.isDestructive && (proposal.editableFields?.length ?? 0) > 0;
+  const canEdit = !proposal.isDestructive && effectiveEditableFields.length > 0;
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     const payload: Record<string, string | null> = {};
-    for (const f of proposal.editableFields || []) {
+    for (const f of effectiveEditableFields) {
       const val = (draftValues[f.key] ?? '').trim();
       payload[f.key] = val.length > 0 ? val : null;
     }
@@ -84,19 +160,15 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          {canEdit && (
+          {canEdit && isEditing && (
             <button
               type="button"
               disabled={confirmingProposal || revisingProposal}
-              onClick={() => setIsEditing((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
-                isEditing
-                  ? 'bg-accent text-accent-ink border-transparent'
-                  : 'bg-surface border-line hover:border-accent text-heading'
-              }`}
+              onClick={() => setIsEditing(false)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all bg-accent text-accent-ink border-transparent"
             >
-              {isEditing ? <X className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5 text-accent-text" />}
-              <span>{isEditing ? t('Close Edit') : t('Edit Details')}</span>
+              <X className="w-3.5 h-3.5" />
+              <span>{t('Close Edit')}</span>
             </button>
           )}
 
@@ -136,10 +208,10 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
         </div>
       )}
 
-      {isEditing && proposal.editableFields && proposal.editableFields.length > 0 ? (
+      {isEditing && effectiveEditableFields.length > 0 ? (
         <form onSubmit={(e) => void handleSaveEdit(e)} className="rounded-xl border border-line bg-surface p-3 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            {proposal.editableFields.map((field) => (
+            {effectiveEditableFields.map((field) => (
               <label key={field.key} className="block space-y-1">
                 <span className="text-[11px] font-semibold text-secondary">{t(field.label)}</span>
                 {field.inputType === 'select' && field.options && field.options.length > 0 ? (
@@ -158,7 +230,9 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
                 ) : (
                   <input
                     type={field.inputType === 'number' ? 'number' : field.inputType === 'date' ? 'date' : 'text'}
-                    step={field.inputType === 'number' ? 'any' : undefined}
+                    min={field.key === 'count' ? 1 : undefined}
+                    max={field.key === 'count' ? 20 : undefined}
+                    step={field.key === 'count' ? 1 : field.inputType === 'number' ? 'any' : undefined}
                     value={draftValues[field.key] ?? ''}
                     onChange={(e) => setDraftValues((p) => ({ ...p, [field.key]: e.target.value }))}
                     className="w-full px-2.5 py-1.5 rounded-lg border border-input-border bg-input-bg text-xs text-heading focus:outline-none focus:ring-2 focus:ring-accent/40"
@@ -167,6 +241,11 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
               </label>
             ))}
           </div>
+          {savedPhotoLabel && (
+            <p className="text-[11px] text-secondary break-words">
+              <span className="font-semibold text-heading">{t('Saved Photo')}:</span> {savedPhotoLabel}
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-line">
             <Button
               size="sm"
@@ -234,7 +313,7 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
               onClick={() => setIsEditing(true)}
             >
               <Pencil className="w-3.5 h-3.5" />
-              {t('Edit')}
+              {t('Edit Details')}
             </Button>
           )}
           <Button
