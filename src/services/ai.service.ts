@@ -235,13 +235,17 @@ export const aiService = {
   },
 
   async analyzeExcel(params: {
-    file: File;
+    file?: File | null;
+    rawText?: string;
+    fileName?: string;
     sheetName?: string;
     targetModule?: string;
     columnMapping?: Record<string, string>;
   }): Promise<AiExcelAnalyzeResponseDto> {
     const form = new FormData();
-    form.append('file', params.file);
+    if (params.file) form.append('file', params.file);
+    if (params.rawText) form.append('rawText', params.rawText);
+    if (params.fileName) form.append('fileName', params.fileName);
     if (params.sheetName) form.append('sheetName', params.sheetName);
     if (params.targetModule) form.append('targetModule', params.targetModule);
     if (params.columnMapping && Object.keys(params.columnMapping).length > 0) {

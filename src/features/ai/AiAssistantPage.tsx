@@ -2372,7 +2372,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                   <button
                     type="button"
                     onClick={() => setExcelModalOpen(true)}
-                    title={t('Upload Excel (.xlsx) or CSV to bulk add records')}
+                    title={t('Import Data (Excel, CSV, Text, Word, PDF, JSON, or pasted notes)')}
                     className="w-7 h-7 sm:w-9 sm:h-9 rounded-full hover:bg-subtle inline-flex items-center justify-center text-secondary hover:text-heading shrink-0 transition-colors"
                   >
                     <FileSpreadsheet className="w-4 h-4" />
@@ -2417,7 +2417,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                     isCycle={composerSample.canCycle}
                     samplePreview={composerSample.nextSample}
                     onTry={() => composerSample.fillElement(composerInputRef.current)}
-                    className="hidden min-[360px]:inline-flex"
+                    className="hidden sm:inline-flex"
                   />
 
                   <button
@@ -2546,7 +2546,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
           try {
             const res = await aiService.enrichAssetSpecs({
               assetKind: 'implement',
-              query: [card.implementName, card.implementCategory].filter(Boolean).join(' ').trim(),
+              query: [card.implementName, card.implementCategory, card.notes?.slice(0, 80)].filter(Boolean).join(' ').trim(),
               implementCategory: card.implementCategory.trim() || undefined,
               implementName: card.implementName.trim() || undefined,
               useMultiAi: false,

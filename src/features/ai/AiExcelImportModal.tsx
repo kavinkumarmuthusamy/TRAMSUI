@@ -99,6 +99,8 @@ export const AiExcelImportModal: React.FC<AiExcelImportModalProps> = ({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [inputMode, setInputMode] = useState<'file' | 'text'>('file');
+  const [pastedText, setPastedText] = useState<string>('');
   const [templateModule, setTemplateModule] = useState<AiExcelModuleKey>('expenses');
   const [analyzing, setAnalyzing] = useState(false);
   const [preparing, setPreparing] = useState(false);
@@ -116,13 +118,21 @@ export const AiExcelImportModal: React.FC<AiExcelImportModalProps> = ({
   if (!open) return null;
 
   const runAnalyze = async (
-    file: File,
-    opts?: { sheetName?: string; targetModule?: string; columnMapping?: Record<string, string> }
+    file: File | null,
+    opts?: {
+      rawText?: string;
+      fileName?: string;
+      sheetName?: string;
+      targetModule?: string;
+      columnMapping?: Record<string, string>;
+    }
   ) => {
     setAnalyzing(true);
     try {
       const res = await aiService.analyzeExcel({
-        file,
+        file: file || undefined,
+        rawText: opts?.rawText,
+        fileName: opts?.fileName || file?.name || 'pasted_notes.txt',
         sheetName: opts?.sheetName,
         targetModule: opts?.targetModule,
         columnMapping: opts?.columnMapping,
@@ -137,7 +147,7 @@ export const AiExcelImportModal: React.FC<AiExcelImportModalProps> = ({
       }
       setSelectedRows(autoSelected);
     } catch (err) {
-      toast.error(extractErrorMessage(err, 'Unable to read spreadsheet file.'));
+      toast.error(extractErrorMessage(err, 'Unable to read uploaded file or notes.'));
     } finally {
       setAnalyzing(false);
     }
@@ -146,15 +156,33 @@ export const AiExcelImportModal: React.FC<AiExcelImportModalProps> = ({
   const handleFileChosen = (file: File | null | undefined) => {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      toast.error('Please upload a spreadsheet smaller than 5 MB.');
+      toast.error('Please upload a file smaller than 5 MB.');
       return;
     }
     setSelectedFile(file);
     void runAnalyze(file);
   };
 
+  const handleAnalyzePastedText = () => {
+    if (!pastedText.trim()) {
+      toast.warning('Paste notes, WhatsApp lines, JSON, or a table first.');
+      return;
+    }
+    void runAnalyze(null, { rawText: pastedText.trim(), fileName: 'pasted_notes.txt' });
+  };
+
   const handleModuleChange = (nextMod: string) => {
-    if (!selectedFile || !analysis) return;
+    if (!analysis) return;
+    if (inputMode === 'text' && pastedText.trim()) {
+      void runAnalyze(null, {
+        rawText: pastedText.trim(),
+        fileName: 'pasted_notes.txt',
+        sheetName: analysis.selected_sheet,
+        targetModule: nextMod,
+      });
+      return;
+    }
+    if (!selectedFile) return;
     void runAnalyze(selectedFile, { sheetName: analysis.selected_sheet, targetModule: nextMod });
   };
 
@@ -164,7 +192,7 @@ export const AiExcelImportModal: React.FC<AiExcelImportModalProps> = ({
   };
 
   const handleColumnMapChange = (col: string, fieldKey: string) => {
-    if (!selectedFile || !analysis) return;
+    if (!analysis) return;
     const nextMap = { ...mappingDraft };
     if (!fieldKey) {
       delete nextMap[col];
@@ -175,6 +203,17 @@ export const AiExcelImportModal: React.FC<AiExcelImportModalProps> = ({
       nextMap[col] = fieldKey;
     }
     setMappingDraft(nextMap);
+    if (inputMode === 'text' && pastedText.trim()) {
+      void runAnalyze(null, {
+        rawText: pastedText.trim(),
+        fileName: 'pasted_notes.txt',
+        sheetName: analysis.selected_sheet,
+        targetModule: analysis.detected_module,
+        columnMapping: nextMap,
+      });
+      return;
+    }
+    if (!selectedFile) return;
     void runAnalyze(selectedFile, {
       sheetName: analysis.selected_sheet,
       targetModule: analysis.detected_module,
@@ -233,12 +272,12 @@ export const AiExcelImportModal: React.FC<AiExcelImportModalProps> = ({
         {/* Header */}
         <div className="flex items-start justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-line bg-canvas/60">
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-bold text-heading flex items-center gap-2">
+            <h2 className="text-sm sm:text-base font-bold text-heading flex items-center gap-2 leading-snug">
               <FileSpreadsheet className="w-4 h-4 text-accent shrink-0" />
-              <span className="truncate">{t('Import Excel / CSV Data')}</span>
+              <span>{t('Import Data (Excel / Text / Word / PDF)')}</span>
             </h2>
             <p className="text-[11px] sm:text-xs text-secondary mt-0.5">
-              {t('Upload .xlsx, .csv, or .tsv to map columns, preview rows, and confirm saving into TRAMS.')}
+              {t('Upload spreadsheets, text notes, Word, PDF, JSON — or paste WhatsApp/diary lines to gather and confirm records.')}
             </p>
           </div>
           <button
@@ -253,67 +292,118 @@ export const AiExcelImportModal: React.FC<AiExcelImportModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-          {/* Upload + Template bar */}
-          <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-stretch">
+          {/* Source Mode Switch */}
+          <div className="grid grid-cols-2 sm:inline-flex rounded-xl border border-line bg-canvas p-1 gap-1">
             <button
               type="button"
-              onClick={() => fileRef.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                handleFileChosen(e.dataTransfer.files?.[0]);
-              }}
-              className="flex flex-col sm:flex-row items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line hover:border-accent bg-canvas/60 hover:bg-accent-soft/20 px-4 py-4 text-center sm:text-left transition-colors"
+              onClick={() => setInputMode('file')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                inputMode === 'file' ? 'bg-accent text-white shadow-sm' : 'text-secondary hover:text-heading'
+              }`}
             >
-              {analyzing ? (
-                <Loader2 className="w-5 h-5 text-accent animate-spin shrink-0" />
-              ) : (
-                <Upload className="w-5 h-5 text-accent shrink-0" />
-              )}
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-semibold text-heading truncate">
-                  {selectedFile ? selectedFile.name : t('Choose or drop an Excel / CSV file')}
-                </p>
-                <p className="text-[11px] text-secondary">
-                  {t('Supports .xlsx, .csv, .tsv (max 5 MB, up to 50 rows per confirmation)')}
-                </p>
-              </div>
+              {t('Upload File')}
             </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".xlsx,.xls,.csv,.tsv"
-              className="hidden"
-              onChange={(e) => {
-                handleFileChosen(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-
-            <div className="flex flex-row md:flex-col gap-2 justify-between rounded-xl border border-line bg-canvas/50 p-2.5 min-w-[190px]">
-              <select
-                value={templateModule}
-                onChange={(e) => setTemplateModule(e.target.value as AiExcelModuleKey)}
-                className="w-full rounded-lg border border-input-border bg-input-bg px-2.5 py-1.5 text-xs text-heading"
-              >
-                {MODULE_OPTIONS.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {t(m.label)}
-                  </option>
-                ))}
-              </select>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => downloadTemplateCsv(templateModule)}
-                className="shrink-0 justify-center text-xs"
-              >
-                <Download className="w-3.5 h-3.5 mr-1.5" />
-                {t('Sample CSV')}
-              </Button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setInputMode('text')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                inputMode === 'text' ? 'bg-accent text-white shadow-sm' : 'text-secondary hover:text-heading'
+              }`}
+            >
+              {t('Paste Text / Notes')}
+            </button>
           </div>
+
+          {inputMode === 'file' ? (
+            /* Upload + Template bar */
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 items-stretch">
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleFileChosen(e.dataTransfer.files?.[0]);
+                }}
+                className="flex flex-col sm:flex-row items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line hover:border-accent bg-canvas/60 hover:bg-accent-soft/20 px-4 py-4 text-center sm:text-left transition-colors"
+              >
+                {analyzing ? (
+                  <Loader2 className="w-5 h-5 text-accent animate-spin shrink-0" />
+                ) : (
+                  <Upload className="w-5 h-5 text-accent shrink-0" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-semibold text-heading truncate">
+                    {selectedFile ? selectedFile.name : t('Choose or drop Excel, CSV, TXT, Word, PDF, or JSON')}
+                  </p>
+                  <p className="text-[11px] text-secondary">
+                    {t('Supports .xlsx, .csv, .tsv, .txt, .md, .log, .json, .docx, .pdf (max 5 MB, 50 rows/confirm)')}
+                  </p>
+                </div>
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".xlsx,.xls,.csv,.tsv,.txt,.md,.log,.json,.docx,.pdf"
+                className="hidden"
+                onChange={(e) => {
+                  handleFileChosen(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+
+              <div className="flex flex-col sm:flex-row md:flex-col gap-2 sm:items-center md:items-stretch justify-between rounded-xl border border-line bg-canvas/50 p-2.5 md:min-w-[190px]">
+                <select
+                  value={templateModule}
+                  onChange={(e) => setTemplateModule(e.target.value as AiExcelModuleKey)}
+                  className="w-full min-w-0 sm:flex-1 md:flex-none rounded-lg border border-input-border bg-input-bg px-2.5 py-1.5 text-xs text-heading"
+                >
+                  {MODULE_OPTIONS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {t(m.label)}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => downloadTemplateCsv(templateModule)}
+                  className="shrink-0 justify-center text-xs"
+                >
+                  <Download className="w-3.5 h-3.5 mr-1.5" />
+                  {t('Sample CSV')}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2 rounded-xl border border-line bg-canvas/50 p-3">
+              <textarea
+                rows={5}
+                value={pastedText}
+                onChange={(e) => setPastedText(e.target.value)}
+                placeholder={t(
+                  'Paste WhatsApp messages, daily notes, JSON, Markdown table, or key-value blocks:\n01/01/2027 - Diesel 2500 AB12CD3456 UPI\n02/01/2027 - Toll charge 150 AB12CD3456 Cash'
+                )}
+                className="w-full rounded-lg border border-input-border bg-input-bg px-3 py-2 text-xs text-heading placeholder:text-secondary/70 focus:outline-none focus:ring-2 focus:ring-accent/40"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] text-secondary">
+                  {t('Auto-detects dates, plates, mobile numbers, amounts, payment modes, fuels & units.')}
+                </p>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  disabled={analyzing || !pastedText.trim()}
+                  onClick={handleAnalyzePastedText}
+                >
+                  {analyzing && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+                  {t('Gather Data')}
+                </Button>
+              </div>
+            </div>
+          )}
 
           {analysis && (
             <>
@@ -351,7 +441,7 @@ export const AiExcelImportModal: React.FC<AiExcelImportModalProps> = ({
                   </select>
                 </label>
 
-                <div className="flex flex-wrap items-center sm:justify-end gap-2 pt-3 sm:pt-4">
+                <div className="flex flex-wrap items-center sm:justify-end gap-2 pt-0 sm:pt-4">
                   <span className="inline-flex items-center gap-1 rounded-full bg-success/15 text-success px-2.5 py-1 text-[11px] font-semibold">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     {analysis.valid_rows} {t('valid')}
@@ -395,7 +485,7 @@ export const AiExcelImportModal: React.FC<AiExcelImportModalProps> = ({
                   {analysis.columns.map((col) => (
                     <div
                       key={col}
-                      className="flex items-center gap-2 rounded-lg border border-line bg-canvas/50 px-2.5 py-1.5"
+                      className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 rounded-lg border border-line bg-canvas/50 px-2.5 py-2 sm:py-1.5"
                     >
                       <span className="text-xs font-medium text-heading truncate flex-1" title={col}>
                         {col}
@@ -403,7 +493,7 @@ export const AiExcelImportModal: React.FC<AiExcelImportModalProps> = ({
                       <select
                         value={mappingDraft[col] || ''}
                         onChange={(e) => handleColumnMapChange(col, e.target.value)}
-                        className="w-[135px] rounded-md border border-input-border bg-input-bg px-1.5 py-1 text-[11px] text-heading shrink-0"
+                        className="w-full sm:w-[140px] rounded-md border border-input-border bg-input-bg px-1.5 py-1 text-[11px] text-heading shrink-0"
                       >
                         <option value="">{t('Ignore')}</option>
                         {analysis.available_fields.map((f) => (
