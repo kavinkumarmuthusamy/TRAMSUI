@@ -34,6 +34,25 @@ export interface AiProposalLookups {
 const stripMasterSuffix = (val?: string | null): string =>
   (val ?? '').replace(/\s*\((?:new(?:\s+master)?)\)\s*$/i, '').trim();
 
+const cleanPreviewVal = (val?: string | null): string | null => {
+  const trimmed = (val ?? '').trim();
+  if (!trimmed || trimmed === '-') return null;
+  if (/^(?:auto-generated|assigned automatically|set from request|linked in drivers)/i.test(trimmed)) {
+    return null;
+  }
+  return stripMasterSuffix(trimmed) || null;
+};
+
+const extractNumberToken = (val?: string | null): string | null => {
+  const cleaned = cleanPreviewVal(val);
+  if (!cleaned) return null;
+  const m = cleaned.match(/₹?\s*([\d,]+(?:\.\d+)?)/);
+  if (!m) return null;
+  const raw = m[1].replace(/,/g, '');
+  const n = Number(raw);
+  return Number.isFinite(n) ? String(n) : raw;
+};
+
 const extractCodeBeforeDash = (val?: string | null): string =>
   (val ?? '').split(/\s+[—–]\s+|\s+-\s+/)[0]?.trim() || '';
 
@@ -47,69 +66,179 @@ const normalizeFieldLabel = (key: string, label: string): string => {
   return label;
 };
 
-const getMatchedPreviewValue = (proposal: AiActionProposalDto, key: string): string | null => {
+const getMatchedPreviewValue = (proposal: AiActionProposalDto, key: string, fieldLabel?: string): string | null => {
   const findChange = (...fieldNames: string[]) =>
     proposal.changes.find((c) => fieldNames.some((n) => c.field.trim().toLowerCase() === n.toLowerCase()))?.after;
 
+  const toolLower = (proposal.toolName || '').toLowerCase();
   const ownStatus = findChange('Ownership / Status');
   const [ownPart, statusPart] = (ownStatus ?? '').split('/').map((s) => s.trim());
 
   switch (key) {
+    case 'rateCardName':
+      return cleanPreviewVal(findChange('Rate Card Name'));
     case 'implementCategory':
-      return stripMasterSuffix(findChange('Implement Category', 'Category')) || null;
+      return cleanPreviewVal(findChange('Implement Category', 'Category'));
     case 'implementName': {
-      const raw = findChange('Implement Asset', 'Implement');
-      return raw ? extractCodeBeforeDash(raw) : null;
+      const raw = cleanPreviewVal(findChange('Implement Asset', 'Implement'));
+      if (toolLower === 'create_rate_card' || toolLower === 'update_rate_card') {
+        return raw ? extractCodeBeforeDash(raw) : null;
+      }
+      return cleanPreviewVal(findChange('Implement Name')) ?? (raw ? extractCodeBeforeDash(raw) : null);
     }
     case 'categoryName':
-      return stripMasterSuffix(findChange('Category')) || null;
+      return cleanPreviewVal(findChange('Category'));
     case 'typeName':
     case 'vehicleTypeName':
-      return stripMasterSuffix(findChange('Vehicle Type')) || null;
+      return cleanPreviewVal(findChange('Vehicle Type'));
     case 'vehicleNumber': {
-      const rawVeh = findChange('Vehicle', 'Vehicle No.');
+      const rawVeh = cleanPreviewVal(findChange('Vehicle', 'Vehicle No.', 'Vehicle Number'));
       if (!rawVeh) return null;
       const plateHit = rawVeh.match(/\b([A-Z]{2}\d{1,2}[A-Z]{0,3}\d{3,4}|\d{2}BH\d{4}[A-Z]{1,2})\b/i);
-      return plateHit ? plateHit[1].toUpperCase() : rawVeh.trim();
+      return plateHit ? plateHit[1].toUpperCase() : rawVeh;
     }
     case 'customerName': {
-      const rawCust = findChange('Client / Scope', 'Customer', 'Client');
+      const rawCust = cleanPreviewVal(findChange('Client / Scope', 'Customer', 'Client'));
       if (!rawCust) return null;
-      return /general\s*\(all customers\)/i.test(rawCust) ? '' : rawCust.trim();
+      return /general\s*\(all customers\)/i.test(rawCust) ? '' : rawCust;
     }
     case 'unitType': {
       const rateRaw = findChange('Unit Rate', 'Rate Line #1');
-      if (!rateRaw) return null;
+      if (!rateRaw) return cleanPreviewVal(findChange('Unit Type'));
       const m = rateRaw.match(/\/\s*([A-Za-z]+)\s*$/);
-      return m ? m[1] : null;
+      return m ? m[1] : cleanPreviewVal(findChange('Unit Type'));
     }
     case 'ratePerUnit': {
       const rateRaw = findChange('Unit Rate', 'Rate Line #1');
-      if (!rateRaw) return null;
-      const m = rateRaw.match(/₹?\s*([\d,]+(?:\.\d+)?)/);
-      return m ? m[1].replace(/,/g, '') : null;
+      return extractNumberToken(rateRaw ?? findChange('Rate / Unit', 'Rate / Unit (INR)'));
     }
-    case 'waitingChargePerHour': {
-      const wRaw = findChange('Waiting Charge / Hr');
-      if (!wRaw) return null;
-      const m = wRaw.match(/₹?\s*([\d,]+(?:\.\d+)?)/);
-      return m ? m[1].replace(/,/g, '') : null;
-    }
+    case 'waitingChargePerHour':
+      return extractNumberToken(findChange('Waiting Charge / Hr', 'Waiting Charge / Hr (INR)'));
     case 'brandName':
-      return stripMasterSuffix(findChange('Brand')) || null;
+      return cleanPreviewVal(findChange('Brand'));
+    case 'modelName':
+      return cleanPreviewVal(findChange('Model'));
     case 'fuelName':
-      return stripMasterSuffix(findChange('Fuel Type')) || null;
+      return cleanPreviewVal(findChange('Fuel Type'));
+    case 'currentKilometers':
+    case 'readingValue':
+      return extractNumberToken(findChange('Current KM / Hours', 'Current Meter Reading', 'Meter Reading'));
+    case 'topSpeed':
+      return extractNumberToken(findChange('Top Speed'));
+    case 'manufacturingYear':
+      return extractNumberToken(findChange('Manufacturing Year'));
+    case 'supportsImplements':
+      return cleanPreviewVal(findChange('Supports Implements'));
+    case 'compatibleVehicleType':
+      return cleanPreviewVal(findChange('Compatible Vehicle', 'Compatible Vehicle Type'));
     case 'count': {
-      const qty = findChange('Quantity / Count');
-      return qty && /^\d+$/.test(qty.trim()) ? qty.trim() : null;
+      const qty = cleanPreviewVal(findChange('Quantity / Count'));
+      return qty && /^\d+$/.test(qty) ? qty : null;
     }
     case 'ownershipType':
-      return ownPart || null;
+      return cleanPreviewVal(findChange('Ownership')) ?? (ownPart && ownPart !== '-' ? ownPart : null);
     case 'status':
     case 'vehicleStatus':
-      return statusPart || null;
-    default:
-      return null;
+      return cleanPreviewVal(findChange('Status')) ?? (statusPart && statusPart !== '-' ? statusPart : null);
+    case 'isActive':
+      return cleanPreviewVal(findChange('Status'));
+    case 'description':
+    case 'notes':
+      return cleanPreviewVal(findChange('Notes', 'Description'));
+    case 'title':
+      return cleanPreviewVal(findChange('Title', 'Expense Title'));
+    case 'amount':
+      return extractNumberToken(findChange('Amount', 'Amount (INR)'));
+    case 'paymentMode':
+    case 'paymentType':
+      return cleanPreviewVal(findChange('Payment Mode', 'Payment Method', 'Payment Type'));
+    case 'expenseDate':
+      return cleanPreviewVal(findChange('Date', 'Expense Date'));
+    case 'vendorName':
+      return cleanPreviewVal(findChange('Vendor'));
+    case 'name':
+      return cleanPreviewVal(findChange('Full Name', 'Name'));
+    case 'roleName':
+      return cleanPreviewVal(findChange('Assigned Role', 'Role'));
+    case 'phoneNo':
+      return cleanPreviewVal(findChange('Mobile Number', 'Phone'));
+    case 'alternatePhoneNo':
+      return cleanPreviewVal(findChange('Alternate Phone'));
+    case 'email':
+      return cleanPreviewVal(findChange('Login Email', 'Email'));
+    case 'address':
+      return cleanPreviewVal(findChange('Address'));
+    case 'licenseNo': {
+      const direct = cleanPreviewVal(findChange('License No.'));
+      if (direct) return direct;
+      const drvProf = cleanPreviewVal(findChange('Driver Profile'));
+      return drvProf ? drvProf.replace(/^License\s+/i, '').trim() : null;
+    }
+    case 'licenseExpiryDate':
+      return cleanPreviewVal(findChange('License Expiry'));
+    case 'experienceYears':
+      return extractNumberToken(findChange('Experience Years'));
+    case 'specialization':
+      return cleanPreviewVal(findChange('Specialization'));
+    case 'maintenanceTypeName':
+      return cleanPreviewVal(findChange('Service Type', 'Maintenance Type'));
+    case 'serviceDate':
+      return cleanPreviewVal(findChange('Service Date'));
+    case 'serviceReading':
+      return extractNumberToken(findChange('Service Reading'));
+    case 'nextServiceReading':
+      return extractNumberToken(findChange('Next Service Reading'));
+    case 'serviceProviderName':
+      return cleanPreviewVal(findChange('Service Center'));
+    case 'crewName':
+      return cleanPreviewVal(findChange('Driver / Crew', 'Staff Name', 'Crew'));
+    case 'workLocation':
+      return cleanPreviewVal(findChange('Location', 'Work Location'));
+    case 'jobStartDate':
+      return cleanPreviewVal(findChange('Start Date', 'Dates'))?.split(' to ')[0]?.trim() || null;
+    case 'jobEndDate': {
+      const rawEnd = cleanPreviewVal(findChange('End Date'));
+      if (rawEnd) return rawEnd;
+      const span = cleanPreviewVal(findChange('Dates'));
+      return span && span.includes(' to ') ? span.split(' to ')[1]?.trim() || null : null;
+    }
+    case 'quantity':
+      return extractNumberToken(findChange('Quantity'));
+    case 'startReading':
+      return extractNumberToken(findChange('Start Reading'));
+    case 'endReading':
+      return extractNumberToken(findChange('End Reading'));
+    case 'jobStatus':
+      return cleanPreviewVal(findChange('Job Status', 'Status'));
+    case 'collectedAmount':
+      return extractNumberToken(findChange('Collected Amount', 'Collected Amount (INR)'));
+    case 'discount':
+      return extractNumberToken(findChange('Discount', 'Discount (INR)'));
+    case 'settlementStatus':
+      return cleanPreviewVal(findChange('Settlement Status'));
+    case 'transactionType':
+      return cleanPreviewVal(findChange('Type', 'Transaction Type'));
+    case 'incentive':
+      return extractNumberToken(findChange('Bata / Incentive', 'Incentive'));
+    case 'salaryBasis':
+      return cleanPreviewVal(findChange('Salary Basis'));
+    case 'salaryAmount':
+      return extractNumberToken(findChange('Rate / Salary Amount', 'Salary Amount'));
+    case 'defaultBata':
+      return extractNumberToken(findChange('Default Bata', 'Default Bata (INR)'));
+    case 'effectiveFrom':
+      return cleanPreviewVal(findChange('Effective From'));
+    case 'effectiveTo':
+      return cleanPreviewVal(findChange('Effective To'));
+    default: {
+      // Generic fallback: match exact normalized Preview label so future fields never show blank in Edit
+      if (!fieldLabel) return null;
+      const cleanLabel = fieldLabel.replace(/\s*\([^)]*\)\s*/g, '').trim().toLowerCase();
+      const hit = proposal.changes.find(
+        (c) => c.field.replace(/\s*\([^)]*\)\s*/g, '').trim().toLowerCase() === cleanLabel
+      );
+      return cleanPreviewVal(hit?.after);
+    }
   }
 };
 
@@ -120,6 +249,9 @@ interface DynamicOption {
 
 const STRICT_SELECT_TOOLS = new Set([
   'create_rate_card',
+  'update_rate_card',
+  'update_vehicle',
+  'update_implement',
   'create_job',
   'update_job',
   'create_expense',
@@ -198,7 +330,7 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
     setValidationError(null);
     const initial: Record<string, string> = {};
     for (const f of effectiveEditableFields) {
-      const matchedPreview = getMatchedPreviewValue(proposal, f.key);
+      const matchedPreview = getMatchedPreviewValue(proposal, f.key, f.label);
       // Prefer the resolved DB value shown in Preview so Edit matches Preview identically
       initial[f.key] = matchedPreview !== null ? matchedPreview : (f.value ?? '');
     }
@@ -248,7 +380,13 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
           label: c.phoneNo ? `${c.name} (${c.phoneNo})` : c.name,
         }));
         return list.length > 0
-          ? { options: list, emptyLabel: toolKey === 'create_rate_card' ? 'General (All Customers)' : '-- Select Customer --' }
+          ? {
+              options: list,
+              emptyLabel:
+                toolKey === 'create_rate_card' || toolKey === 'update_rate_card'
+                  ? 'General (All Customers)'
+                  : '-- Select Customer --',
+            }
           : null;
       }
       case 'crewName': {
@@ -303,7 +441,7 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
       return Number.isFinite(n) ? n : NaN;
     };
 
-    if (toolKey === 'create_rate_card') {
+    if (toolKey === 'create_rate_card' || toolKey === 'update_rate_card') {
       if (val('rateCardName').length > 150) return 'Rate Card Name cannot exceed 150 characters.';
       const hasTarget = Boolean(
         val('vehicleTypeName') || val('vehicleNumber') || val('implementCategory') || val('implementName')
@@ -319,6 +457,14 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
       if (waiting !== null && (Number.isNaN(waiting) || waiting < 0)) {
         return 'Waiting Charge / Hr cannot be negative.';
       }
+    } else if (toolKey === 'update_vehicle') {
+      if (!val('vehicleNumber')) return 'Vehicle Number is required.';
+      const km = num('currentKilometers');
+      if (km !== null && (Number.isNaN(km) || km < 0)) return 'Current KM / Hours cannot be negative.';
+      const sp = num('topSpeed');
+      if (sp !== null && (Number.isNaN(sp) || sp < 0 || sp > 400)) return 'Top speed must be between 0 and 400 km/h.';
+      const yr = num('manufacturingYear');
+      if (yr !== null && (Number.isNaN(yr) || yr < 1950 || yr > 2100)) return 'Manufacturing year must be between 1950 and 2100.';
     } else if (toolKey === 'create_expense' || toolKey === 'update_expense') {
       if (effectiveEditableFields.some((f) => f.key === 'title') && !val('title')) return 'Expense Title is required.';
       const amt = num('amount');
@@ -346,10 +492,14 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
       if (!val('vehicleNumber')) return 'Vehicle No. is required.';
       const read = num('readingValue');
       if (read === null || Number.isNaN(read) || read < 0) return 'Meter Reading must be 0 or greater.';
-    } else if (toolKey === 'create_user') {
+    } else if (toolKey === 'create_user' || toolKey === 'update_user') {
       if (!val('name')) return 'Full Name is required.';
       const ph = val('phoneNo').replace(/\D/g, '');
       if (val('phoneNo') && ph.length !== 10) return 'Mobile Number must be a valid 10-digit number.';
+      const altPh = val('alternatePhoneNo').replace(/\D/g, '');
+      if (val('alternatePhoneNo') && altPh.length !== 10) return 'Alternate Phone must be a valid 10-digit number.';
+      const yrs = num('experienceYears');
+      if (yrs !== null && (Number.isNaN(yrs) || yrs < 0 || yrs > 80)) return 'Experience years must be between 0 and 80.';
     } else if (toolKey === 'create_implement') {
       const cnt = num('count');
       if (cnt !== null && (Number.isNaN(cnt) || cnt < 1 || cnt > 20 || !Number.isInteger(cnt))) {
@@ -363,7 +513,7 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
     setValidationError(null);
     setDraftValues((prev) => {
       const next = { ...prev, [key]: value };
-      if (toolKey === 'create_rate_card' && value.trim()) {
+      if ((toolKey === 'create_rate_card' || toolKey === 'update_rate_card') && value.trim()) {
         if (key === 'implementName') next.implementCategory = '';
         else if (key === 'implementCategory') next.implementName = '';
         else if (key === 'vehicleNumber') next.vehicleTypeName = '';
@@ -391,10 +541,11 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
   };
 
   const isFieldRequiredHint = (key: string): boolean => {
-    if (toolKey === 'create_rate_card') return key === 'ratePerUnit' || key === 'unitType';
+    if (toolKey === 'create_rate_card' || toolKey === 'update_rate_card') return key === 'ratePerUnit' || key === 'unitType';
+    if (toolKey === 'update_vehicle') return key === 'vehicleNumber';
     if (toolKey === 'create_expense' || toolKey === 'update_expense') return key === 'title' || key === 'amount';
     if (toolKey === 'update_vehicle_meter_reading') return key === 'vehicleNumber' || key === 'readingValue';
-    if (toolKey === 'create_user') return key === 'name';
+    if (toolKey === 'create_user' || toolKey === 'update_user') return key === 'name';
     return false;
   };
 
@@ -484,7 +635,7 @@ export const AiProposalCard: React.FC<AiProposalCardProps> = ({
             </div>
           )}
 
-          {toolKey === 'create_rate_card' && (
+          {(toolKey === 'create_rate_card' || toolKey === 'update_rate_card') && (
             <p className="text-[11px] text-secondary">
               {t('Select any ONE target (Vehicle Type, Vehicle No., Implement Category, or Implement Asset) + optional pairing + rate.')}
             </p>
