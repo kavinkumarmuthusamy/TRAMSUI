@@ -88,7 +88,7 @@ const SculptedMicGlyph: React.FC = () => (
     viewBox="0 0 80 80"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
-    className="w-16 h-16 sm:w-[74px] sm:h-[74px] drop-shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:scale-105"
+    className="w-14 h-14 sm:w-[74px] sm:h-[74px] drop-shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:scale-105"
     aria-hidden="true"
   >
     {/* Subtle side soundwave flanks that breathe gently */}
@@ -284,7 +284,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
     : `radial-gradient(ellipse 72% 60% at 50% 42%, rgb(${activeRgbVar} / 0.16) 0%, rgba(255, 255, 255, 0) 68%), linear-gradient(180deg, rgb(var(--trams-elevated)) 0%, rgb(var(--trams-bg)) 100%)`;
 
   const selectClass =
-    'px-2.5 py-1.5 sm:px-3 rounded-full bg-surface/95 hover:bg-surface border border-line hover:border-accent-border text-[11px] sm:text-xs font-medium text-heading shadow-card focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors';
+    'w-full sm:w-auto min-w-0 truncate px-2.5 py-1.5 sm:px-3 rounded-full bg-surface/95 hover:bg-surface border border-line hover:border-accent-border text-[11px] sm:text-xs font-medium text-heading shadow-card focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors';
 
   return (
     <div
@@ -297,10 +297,10 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
         backgroundImage: stageBackground,
         colorScheme: darkTheme ? 'dark' : 'light',
       }}
-      className="fixed inset-0 h-[100dvh] z-50 flex flex-col justify-between bg-canvas text-ink p-3.5 sm:p-6 pb-[max(0.85rem,env(safe-area-inset-bottom))] overflow-y-auto overflow-x-hidden transition-colors duration-300"
+      className="fixed inset-0 h-[100dvh] z-[70] flex flex-col justify-between bg-canvas text-ink p-3 sm:p-6 pb-[max(0.85rem,env(safe-area-inset-bottom))] overflow-y-auto overflow-x-hidden transition-colors duration-300"
     >
       {/* Ambient Theme-Matched Atmospheric Mesh + Subtle Architectural Dot Grid */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <div
           className="trams-voice-mesh-a absolute -top-24 -left-24 w-[420px] h-[420px] sm:w-[560px] sm:h-[560px] rounded-full blur-3xl"
           style={{
@@ -325,39 +325,50 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
       </div>
 
       {/* Minimal Theme-Adaptive Glass Top Bar */}
-      <div className="relative z-10 max-w-5xl w-full mx-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <div
-            className="w-9 h-9 trams-voice-core trams-orb-mini flex items-center justify-center overflow-hidden shrink-0"
-            style={{
-              background:
-                'radial-gradient(circle at 30% 24%, rgb(var(--trams-sidebar-surface)) 0%, rgb(var(--trams-sidebar)) 60%, rgb(var(--trams-sidebar-deep)) 100%)',
-            }}
+      <div className="relative z-10 max-w-5xl w-full mx-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 shrink-0">
+        <div className="flex items-center justify-between gap-2.5 w-full sm:w-auto">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className="w-9 h-9 trams-voice-core trams-orb-mini flex items-center justify-center overflow-hidden shrink-0"
+              style={{
+                background:
+                  'radial-gradient(circle at 30% 24%, rgb(var(--trams-sidebar-surface)) 0%, rgb(var(--trams-sidebar)) 60%, rgb(var(--trams-sidebar-deep)) 100%)',
+              }}
+            >
+              <span className="trams-orb-lobe trams-orb-lobe-a" style={{ background: lobePalette[0] }} />
+              <span className="trams-orb-lobe trams-orb-lobe-b" style={{ background: lobePalette[1] }} />
+              <Mic className="relative z-10 w-4 h-4 text-white drop-shadow" />
+            </div>
+            <div className="flex items-center gap-2 min-w-0">
+              <p className="text-sm font-bold tracking-tight text-heading whitespace-nowrap">TRAMS AI</p>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent-soft/90 border border-accent-border text-[10px] font-semibold text-accent-text backdrop-blur-md whitespace-nowrap shrink-0">
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isSpeaking
+                      ? 'bg-success animate-pulse'
+                      : isListening
+                        ? 'bg-accent animate-pulse'
+                        : isThinking
+                          ? 'bg-orange animate-pulse'
+                          : 'bg-accent'
+                  }`}
+                />
+                {phaseBadgeLabel}
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t('Close voice mode')}
+            className="sm:hidden w-8 h-8 rounded-full bg-surface/95 hover:bg-subtle border border-line hover:border-line-strong inline-flex items-center justify-center text-heading shadow-card transition-colors shrink-0"
           >
-            <span className="trams-orb-lobe trams-orb-lobe-a" style={{ background: lobePalette[0] }} />
-            <span className="trams-orb-lobe trams-orb-lobe-b" style={{ background: lobePalette[1] }} />
-            <Mic className="relative z-10 w-4 h-4 text-white drop-shadow" />
-          </div>
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-bold tracking-tight text-heading">TRAMS AI</p>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent-soft/90 border border-accent-border text-[10px] font-semibold text-accent-text backdrop-blur-md">
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isSpeaking
-                    ? 'bg-success animate-pulse'
-                    : isListening
-                      ? 'bg-accent animate-pulse'
-                      : isThinking
-                        ? 'bg-orange animate-pulse'
-                        : 'bg-accent'
-                }`}
-              />
-              {phaseBadgeLabel}
-            </span>
-          </div>
+            <X className="w-4 h-4" />
+          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-full">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto max-w-full">
           <select
             aria-label={t('Voice language')}
             value={language}
@@ -377,7 +388,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 aria-label={t('Assistant Voice')}
                 value={selectedVoiceURI}
                 onChange={(e) => onChangeVoiceURI(e.target.value)}
-                className={`${selectClass} flex-1 min-w-[100px] sm:flex-initial max-w-[140px] sm:max-w-[170px]`}
+                className={`${selectClass} sm:max-w-[175px]`}
               >
                 <option value="auto" className="bg-surface text-heading">
                   {t('Auto Voice')}
@@ -402,36 +413,53 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 ))}
               </select>
 
-              <button
-                type="button"
-                onClick={onPreviewVoice}
-                title={t('Test selected voice')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-surface/85 hover:bg-accent-soft border border-line hover:border-accent-border backdrop-blur-xl text-[11px] sm:text-xs font-medium text-accent-text shadow-card transition-colors"
-              >
-                <Volume2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">{t('Test')}</span>
-              </button>
+              <div className="flex items-center gap-1.5 sm:contents">
+                <button
+                  type="button"
+                  onClick={onPreviewVoice}
+                  title={t('Test selected voice')}
+                  className="flex-1 sm:flex-initial justify-center inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-surface/95 hover:bg-accent-soft border border-line hover:border-accent-border text-[11px] sm:text-xs font-medium text-accent-text shadow-card transition-colors whitespace-nowrap"
+                >
+                  <Volume2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t('Test')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleAutoSpeak}
+                  className={`flex-1 sm:flex-initial justify-center inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-medium shadow-card transition-colors whitespace-nowrap ${
+                    autoSpeak
+                      ? 'bg-accent-soft border-accent-border text-accent-text'
+                      : 'bg-surface/95 border-line text-secondary hover:text-heading'
+                  }`}
+                >
+                  {autoSpeak ? <Volume2 className="w-3.5 h-3.5 shrink-0" /> : <VolumeX className="w-3.5 h-3.5 shrink-0" />}
+                  <span className="hidden sm:inline">{autoSpeak ? t('Replies On') : t('Muted')}</span>
+                </button>
+              </div>
             </>
           )}
 
-          <button
-            type="button"
-            onClick={onToggleAutoSpeak}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 rounded-full border backdrop-blur-xl text-[11px] sm:text-xs font-medium shadow-card transition-colors ${
-              autoSpeak
-                ? 'bg-accent-soft border-accent-border text-accent-text'
-                : 'bg-surface/85 border-line text-secondary hover:text-heading'
-            }`}
-          >
-            {autoSpeak ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{autoSpeak ? t('Replies On') : t('Muted')}</span>
-          </button>
+          {!isTtsSupported && (
+            <button
+              type="button"
+              onClick={onToggleAutoSpeak}
+              className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:px-3 rounded-full border text-[11px] sm:text-xs font-medium shadow-card transition-colors whitespace-nowrap ${
+                autoSpeak
+                  ? 'bg-accent-soft border-accent-border text-accent-text'
+                  : 'bg-surface/95 border-line text-secondary hover:text-heading'
+              }`}
+            >
+              {autoSpeak ? <Volume2 className="w-3.5 h-3.5 shrink-0" /> : <VolumeX className="w-3.5 h-3.5 shrink-0" />}
+              <span>{autoSpeak ? t('Replies On') : t('Muted')}</span>
+            </button>
+          )}
 
           <button
             type="button"
             onClick={onClose}
             aria-label={t('Close voice mode')}
-            className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-surface/85 hover:bg-subtle border border-line hover:border-line-strong backdrop-blur-xl inline-flex items-center justify-center text-heading shadow-card transition-colors shrink-0"
+            className="hidden sm:inline-flex w-9 h-9 rounded-full bg-surface/95 hover:bg-subtle border border-line hover:border-line-strong items-center justify-center text-heading shadow-card transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -439,10 +467,10 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
       </div>
 
       {/* Center Unique Design — Sculpted TRAMS Sonic Compass & Liquid-Aurora Voice Core */}
-      <div className="relative z-10 max-w-2xl w-full mx-auto my-4 sm:my-7 flex flex-col items-center text-center space-y-5 sm:space-y-6">
-        <div className="relative flex flex-col items-center justify-center gap-6 sm:gap-7">
+      <div className="relative z-10 max-w-2xl w-full mx-auto my-3 sm:my-6 flex flex-col items-center text-center space-y-4 sm:space-y-6 shrink-0">
+        <div className="relative flex flex-col items-center justify-center gap-4 sm:gap-7">
           <div
-            className={`relative flex items-center justify-center w-[248px] h-[248px] sm:w-[300px] sm:h-[300px] ${
+            className={`relative flex items-center justify-center w-[216px] h-[216px] sm:w-[292px] sm:h-[292px] ${
               isActiveWave || isThinking ? 'trams-gyro-fast' : ''
             }`}
           >
@@ -590,7 +618,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 background:
                   'radial-gradient(circle at 30% 22%, rgb(var(--trams-sidebar-surface)) 0%, rgb(var(--trams-sidebar)) 56%, rgb(var(--trams-sidebar-deep)) 100%)',
               }}
-              className={`group trams-voice-core w-[134px] h-[134px] sm:w-[162px] sm:h-[162px] overflow-hidden flex items-center justify-center cursor-pointer transition-all duration-500 ease-out focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/55 disabled:opacity-75 disabled:cursor-not-allowed ${coreStateClass}`}
+              className={`group trams-voice-core w-[120px] h-[120px] sm:w-[162px] sm:h-[162px] overflow-hidden flex items-center justify-center cursor-pointer transition-all duration-500 ease-out focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/55 disabled:opacity-75 disabled:cursor-not-allowed ${coreStateClass}`}
             >
               {/* Drifting Theme-Matched Plasma Lobes */}
               <span
@@ -681,8 +709,8 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
 
         <div className="space-y-2.5 w-full">
           {(liveTranscript || lastUserPrompt) && (
-            <div className="rounded-3xl bg-surface/85 border border-line backdrop-blur-xl px-5 py-3.5 text-base sm:text-lg font-medium text-heading shadow-card-hover flex items-center justify-between gap-3">
-              <span className="flex-1 text-left">“{liveTranscript || lastUserPrompt}”</span>
+            <div className="rounded-3xl bg-surface/90 border border-line backdrop-blur-xl px-4 sm:px-5 py-3 sm:py-3.5 text-sm sm:text-lg font-medium text-heading shadow-card-hover flex items-center justify-between gap-2.5 overflow-hidden">
+              <span className="flex-1 min-w-0 text-left break-words">“{liveTranscript || lastUserPrompt}”</span>
               {!isListening && lastUserPrompt && onEditTranscript && (
                 <button
                   type="button"
@@ -822,21 +850,21 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
 
         {/* Assistant Reply Caption */}
         {lastAssistantReply && !pendingProposal && (
-          <div className="w-full text-left rounded-3xl bg-surface/85 border border-line backdrop-blur-xl px-5 py-3.5 text-sm text-ink leading-relaxed max-h-44 overflow-y-auto whitespace-pre-wrap shadow-card-hover">
+          <div className="w-full text-left rounded-3xl bg-surface/90 border border-line backdrop-blur-xl px-4 sm:px-5 py-3 sm:py-3.5 text-xs sm:text-sm text-ink leading-relaxed max-h-40 sm:max-h-44 overflow-y-auto whitespace-pre-wrap break-words shadow-card-hover">
             {lastAssistantReply}
           </div>
         )}
       </div>
 
       {/* Theme-Adaptive Floating Glass Bottom Control Dock */}
-      <div className="relative z-10 max-w-2xl w-full mx-auto flex justify-center pb-1">
-        <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-line bg-surface/85 backdrop-blur-xl p-1.5 shadow-card-hover">
+      <div className="relative z-10 max-w-2xl w-full mx-auto flex justify-center pt-1 pb-1 shrink-0">
+        <div className="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 max-w-full rounded-3xl sm:rounded-full border border-line bg-surface/90 backdrop-blur-xl p-1.5 shadow-card-hover">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-transparent hover:bg-subtle text-xs font-medium text-heading transition-colors"
+            className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 rounded-full bg-transparent hover:bg-subtle text-xs font-medium text-heading whitespace-nowrap transition-colors"
           >
-            <Keyboard className="w-4 h-4" />
+            <Keyboard className="w-4 h-4 shrink-0" />
             <span>{t('Keyboard Chat')}</span>
           </button>
 
@@ -845,13 +873,13 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
               type="button"
               onClick={onToggleMic}
               disabled={confirmingProposal || phase === 'thinking'}
-              className={`inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-bold transition-all disabled:opacity-60 ${
+              className={`inline-flex items-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all disabled:opacity-60 ${
                 isListening
                   ? 'bg-danger hover:brightness-105 text-white shadow-[0_0_22px_rgb(var(--trams-danger)/0.4)]'
                   : 'bg-accent hover:bg-accent-hover text-accent-ink shadow-[0_0_22px_rgb(var(--trams-accent)/0.32)]'
               }`}
             >
-              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+              {isListening ? <MicOff className="w-4 h-4 shrink-0" /> : <Mic className="w-4 h-4 shrink-0" />}
               <span>{isListening ? t('Stop Mic') : t('Speak')}</span>
             </button>
           )}
@@ -860,9 +888,9 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             <button
               type="button"
               onClick={onStopSpeaking}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-warning/15 hover:bg-warning/25 border border-warning/45 text-xs font-semibold text-warning-text transition-colors"
+              className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 rounded-full bg-warning/15 hover:bg-warning/25 border border-warning/45 text-xs font-semibold text-warning-text whitespace-nowrap transition-colors"
             >
-              <VolumeX className="w-4 h-4" />
+              <VolumeX className="w-4 h-4 shrink-0" />
               <span>{t('Mute')}</span>
             </button>
           )}
