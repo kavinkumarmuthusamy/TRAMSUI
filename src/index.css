@@ -1134,6 +1134,173 @@
     0 0 0 1px rgba(221, 214, 254, 0.45);
 }
 
+/* ============================================================================
+   Theme-Adaptive TRAMS Voice Studio — Sonic Gyro Core & Aurora Stage
+   ============================================================================ */
+@keyframes tramsVoiceMeshA {
+  0%,
+  100% {
+    transform: translate(-8%, -6%) scale(1);
+  }
+  50% {
+    transform: translate(10%, 8%) scale(1.12);
+  }
+}
+
+@keyframes tramsVoiceMeshB {
+  0%,
+  100% {
+    transform: translate(8%, 6%) scale(1.04);
+  }
+  50% {
+    transform: translate(-10%, -8%) scale(0.92);
+  }
+}
+
+@keyframes tramsGyroSpinCW {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes tramsGyroSpinCCW {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes tramsCoreMorph {
+  0%,
+  100% {
+    border-radius: 50% 50% 48% 52% / 52% 48% 52% 48%;
+    transform: scale(1);
+  }
+  33% {
+    border-radius: 44% 56% 52% 48% / 48% 55% 45% 52%;
+    transform: scale(1.025);
+  }
+  66% {
+    border-radius: 54% 46% 45% 55% / 55% 46% 54% 45%;
+    transform: scale(0.99);
+  }
+}
+
+@keyframes tramsRadialSpike {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1.25);
+    opacity: 1;
+  }
+}
+
+@keyframes tramsMicBreath {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scaleY(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.15);
+  }
+}
+
+.trams-voice-mesh-a {
+  animation: tramsVoiceMeshA 15s ease-in-out infinite;
+  will-change: transform;
+}
+
+.trams-voice-mesh-b {
+  animation: tramsVoiceMeshB 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.trams-gyro-cw {
+  transform-box: view-box;
+  transform-origin: 160px 160px;
+  animation: tramsGyroSpinCW 28s linear infinite;
+  will-change: transform;
+}
+
+.trams-gyro-ccw {
+  transform-box: view-box;
+  transform-origin: 160px 160px;
+  animation: tramsGyroSpinCCW 20s linear infinite;
+  will-change: transform;
+}
+
+.trams-gyro-fast .trams-gyro-cw {
+  animation-duration: 9s;
+}
+
+.trams-gyro-fast .trams-gyro-ccw {
+  animation-duration: 6.5s;
+}
+
+.trams-voice-core {
+  position: relative;
+  isolation: isolate;
+  transform: translateZ(0);
+  -webkit-mask-image: -webkit-radial-gradient(white, black);
+  border-radius: 50% 50% 48% 52% / 52% 48% 52% 48%;
+  animation: tramsCoreMorph 9s ease-in-out infinite;
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.45),
+    inset 0 -16px 30px rgb(var(--trams-sidebar-deep) / 0.72),
+    0 20px 54px -10px rgb(var(--trams-accent) / 0.42),
+    0 0 0 1px rgb(var(--trams-accent) / 0.48);
+}
+
+.trams-voice-core-active {
+  animation-duration: 3.4s;
+}
+
+.trams-voice-core-listening {
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.62),
+    inset 0 -14px 26px rgb(var(--trams-sidebar-deep) / 0.56),
+    0 0 64px -6px rgb(var(--trams-accent) / 0.62),
+    0 0 0 1.5px rgb(var(--trams-accent) / 0.78);
+}
+
+.trams-voice-core-speaking {
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.62),
+    inset 0 -14px 26px rgba(6, 78, 59, 0.52),
+    0 0 64px -6px rgb(var(--trams-success) / 0.58),
+    0 0 0 1.5px rgb(var(--trams-success) / 0.75);
+}
+
+.trams-voice-core-thinking {
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.56),
+    inset 0 -14px 26px rgb(var(--trams-sidebar-deep) / 0.6),
+    0 0 62px -6px rgb(var(--trams-sidebar-accent) / 0.58),
+    0 0 0 1.5px rgb(var(--trams-sidebar-accent) / 0.72);
+}
+
+.trams-radial-spike {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tramsRadialSpike 1.15s ease-in-out infinite;
+}
+
+.trams-mic-flank {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tramsMicBreath 2.6s ease-in-out infinite;
+}
+
 .trams-orb-lobe {
   position: absolute;
   inset: -16%;
@@ -1200,7 +1367,14 @@
   .trams-orb-lobe-b,
   .trams-orb-lobe-c,
   .trams-orb-ripple,
-  .trams-wave-bar {
+  .trams-wave-bar,
+  .trams-voice-mesh-a,
+  .trams-voice-mesh-b,
+  .trams-gyro-cw,
+  .trams-gyro-ccw,
+  .trams-voice-core,
+  .trams-radial-spike,
+  .trams-mic-flank {
     animation: none !important;
   }
 }

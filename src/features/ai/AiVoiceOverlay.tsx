@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Badge, Button } from '@/components/ui';
 import { useTranslation } from '@/hooks/useTranslation';
+import { isDarkTheme, usePreferencesStore } from '@/store';
 import type {
   AiActionProposalDto,
   AiClarificationOptionDto,
@@ -67,14 +68,109 @@ interface AiVoiceOverlayProps {
 }
 
 const CENTER_WAVE_BARS = [
-  { height: 'h-6', delay: 0.0 },
-  { height: 'h-10', delay: 0.14 },
-  { height: 'h-14', delay: 0.28 },
-  { height: 'h-9', delay: 0.08 },
-  { height: 'h-12', delay: 0.22 },
-  { height: 'h-7', delay: 0.34 },
-  { height: 'h-5', delay: 0.12 },
+  { height: 'h-4', delay: 0.0 },
+  { height: 'h-7', delay: 0.14 },
+  { height: 'h-11', delay: 0.24 },
+  { height: 'h-8', delay: 0.06 },
+  { height: 'h-14', delay: 0.18 },
+  { height: 'h-9', delay: 0.30 },
+  { height: 'h-11', delay: 0.10 },
+  { height: 'h-6', delay: 0.22 },
+  { height: 'h-4', delay: 0.34 },
 ];
+
+const DIAL_TICKS = Array.from({ length: 48 }, (_, i) => i);
+const EQUALIZER_SPIKES = Array.from({ length: 20 }, (_, i) => i);
+
+/** Unique sculpted microphone glyph with breathing acoustic flanks. */
+const SculptedMicGlyph: React.FC = () => (
+  <svg
+    viewBox="0 0 80 80"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className="w-16 h-16 sm:w-[74px] sm:h-[74px] drop-shadow-[0_4px_18px_rgba(0,0,0,0.45)] transition-transform duration-300 group-hover:scale-105"
+    aria-hidden="true"
+  >
+    {/* Subtle side soundwave flanks that breathe gently */}
+    <rect
+      x="13"
+      y="30"
+      width="3.6"
+      height="16"
+      rx="1.8"
+      fill="rgb(var(--trams-sidebar-accent))"
+      className="trams-mic-flank"
+      style={{ animationDelay: '0s' }}
+    />
+    <rect
+      x="20.5"
+      y="24"
+      width="3.6"
+      height="28"
+      rx="1.8"
+      fill="#FFFFFF"
+      fillOpacity="0.82"
+      className="trams-mic-flank"
+      style={{ animationDelay: '0.35s' }}
+    />
+    <rect
+      x="55.9"
+      y="24"
+      width="3.6"
+      height="28"
+      rx="1.8"
+      fill="#FFFFFF"
+      fillOpacity="0.82"
+      className="trams-mic-flank"
+      style={{ animationDelay: '0.2s' }}
+    />
+    <rect
+      x="63.4"
+      y="30"
+      width="3.6"
+      height="16"
+      rx="1.8"
+      fill="rgb(var(--trams-sidebar-accent))"
+      className="trams-mic-flank"
+      style={{ animationDelay: '0.55s' }}
+    />
+
+    {/* Sculpted capsule condenser body */}
+    <rect
+      x="30"
+      y="14"
+      width="20"
+      height="32"
+      rx="10"
+      fill="url(#tramsMicCapsule)"
+    />
+    {/* Precision grille slits */}
+    <line x1="34.5" y1="24" x2="45.5" y2="24" stroke="rgb(var(--trams-sidebar-deep))" strokeOpacity="0.32" strokeWidth="2.1" strokeLinecap="round" />
+    <line x1="34.5" y1="30" x2="45.5" y2="30" stroke="rgb(var(--trams-sidebar-deep))" strokeOpacity="0.32" strokeWidth="2.1" strokeLinecap="round" />
+    <line x1="34.5" y1="36" x2="45.5" y2="36" stroke="rgb(var(--trams-sidebar-deep))" strokeOpacity="0.32" strokeWidth="2.1" strokeLinecap="round" />
+
+    {/* U-shaped cradle arc */}
+    <path
+      d="M24 38C24 46.8366 31.1634 54 40 54C48.8366 54 56 46.8366 56 38"
+      stroke="#FFFFFF"
+      strokeWidth="3.6"
+      strokeLinecap="round"
+    />
+    {/* Sculpted stem & base */}
+    <path
+      d="M40 54V63M31 63H49"
+      stroke="#FFFFFF"
+      strokeWidth="3.6"
+      strokeLinecap="round"
+    />
+    <defs>
+      <linearGradient id="tramsMicCapsule" x1="30" y1="14" x2="50" y2="46" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#FFFFFF" />
+        <stop offset="100%" stopColor="#E2E8F0" />
+      </linearGradient>
+    </defs>
+  </svg>
+);
 
 export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
   isOpen,
@@ -111,16 +207,23 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
   voiceError,
 }) => {
   const { t } = useTranslation();
+  const activeTheme = usePreferencesStore((s) => s.theme);
+  const darkTheme = isDarkTheme(activeTheme);
 
   if (!isOpen) return null;
 
   const isThinking = phase === 'thinking' || confirmingProposal;
   const isActiveWave = isListening || isSpeaking;
+  const activeRgbVar = isSpeaking
+    ? 'var(--trams-success)'
+    : isThinking
+      ? 'var(--trams-sidebar-accent)'
+      : 'var(--trams-accent)';
 
   const statusHeadline = (() => {
     if (confirmingProposal) return t('Saving confirmed change...');
     if (phase === 'thinking') return t('Thinking...');
-    if (phase === 'speaking' || isSpeaking) return t('Speaking — tap orb to interrupt');
+    if (phase === 'speaking' || isSpeaking) return t('Speaking — tap core to interrupt');
     if (pendingProposal) {
       return pendingProposal.isDestructive
         ? t('Say "Confirm delete" or "Cancel"')
@@ -133,6 +236,14 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
     return t('English · Tamil · Hindi · Tanglish');
   })();
 
+  const phaseBadgeLabel = isThinking
+    ? t('Processing')
+    : isSpeaking
+      ? t('Speaking')
+      : isListening
+        ? t('Listening')
+        : t('Live Voice');
+
   const actionPillLabel = isThinking
     ? t('Thinking...')
     : isSpeaking
@@ -141,61 +252,106 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
         ? t('Tap to stop')
         : t('Tap to talk');
 
-  const orbStateClass =
-    isSpeaking
-      ? 'trams-aurora-orb-speaking trams-orb-active scale-[1.06]'
-      : isListening
-        ? 'trams-aurora-orb-listening trams-orb-active scale-[1.08]'
-        : isThinking
-          ? 'trams-aurora-orb-thinking trams-orb-active scale-[1.03]'
-          : 'hover:scale-[1.04]';
+  const coreStateClass = isSpeaking
+    ? 'trams-voice-core-speaking trams-voice-core-active trams-orb-active scale-[1.06]'
+    : isListening
+      ? 'trams-voice-core-listening trams-voice-core-active trams-orb-active scale-[1.08]'
+      : isThinking
+        ? 'trams-voice-core-thinking trams-voice-core-active trams-orb-active scale-[1.03]'
+        : 'hover:scale-[1.04]';
 
+  // Theme-keyed luminous plasma lobes inside the sculpted deep-glass core (always crisp contrast across all 8 themes)
   const lobePalette = isSpeaking
     ? [
-        'radial-gradient(circle at 30% 30%, rgba(52,211,153,0.95), transparent 64%)',
-        'radial-gradient(circle at 70% 65%, rgba(34,211,238,0.9), transparent 62%)',
-        'radial-gradient(circle at 48% 82%, rgba(99,102,241,0.85), transparent 60%)',
+        'radial-gradient(circle at 28% 28%, rgb(var(--trams-success) / 0.95), transparent 64%)',
+        'radial-gradient(circle at 72% 65%, rgb(var(--trams-sidebar-accent) / 0.85), transparent 62%)',
+        'radial-gradient(circle at 46% 84%, rgb(var(--trams-accent) / 0.72), transparent 60%)',
       ]
     : isThinking
       ? [
-          'radial-gradient(circle at 32% 28%, rgba(167,139,250,0.95), transparent 62%)',
-          'radial-gradient(circle at 70% 64%, rgba(56,189,248,0.9), transparent 62%)',
-          'radial-gradient(circle at 44% 80%, rgba(251,191,36,0.65), transparent 60%)',
+          'radial-gradient(circle at 30% 26%, rgb(var(--trams-sidebar-accent) / 0.95), transparent 62%)',
+          'radial-gradient(circle at 72% 64%, rgb(var(--trams-accent) / 0.88), transparent 62%)',
+          'radial-gradient(circle at 45% 82%, rgba(255, 255, 255, 0.34), transparent 60%)',
         ]
       : [
-          'radial-gradient(circle at 28% 28%, rgba(34,211,238,0.95), transparent 62%)',
-          'radial-gradient(circle at 72% 40%, rgba(99,102,241,0.92), transparent 62%)',
-          'radial-gradient(circle at 48% 78%, rgba(236,72,153,0.85), transparent 60%)',
+          'radial-gradient(circle at 26% 26%, rgb(var(--trams-accent) / 0.96), transparent 62%)',
+          'radial-gradient(circle at 74% 38%, rgb(var(--trams-sidebar-accent) / 0.9), transparent 62%)',
+          'radial-gradient(circle at 50% 82%, rgb(var(--trams-sidebar-surface) / 0.85), transparent 60%)',
         ];
+
+  const stageBackground = darkTheme
+    ? `radial-gradient(ellipse 68% 58% at 50% 42%, rgb(${activeRgbVar} / 0.22) 0%, rgb(var(--trams-bg) / 0.97) 54%, rgb(var(--trams-sidebar-deep) / 0.99) 100%)`
+    : `radial-gradient(ellipse 72% 60% at 50% 42%, rgb(${activeRgbVar} / 0.16) 0%, rgb(var(--trams-elevated) / 0.96) 52%, rgb(var(--trams-bg) / 0.99) 100%)`;
+
+  const selectClass =
+    'px-2.5 py-1.5 sm:px-3 rounded-full bg-surface/85 hover:bg-surface border border-line hover:border-accent-border backdrop-blur-xl text-[11px] sm:text-xs font-medium text-heading shadow-card focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors';
 
   return (
     <div
+      data-theme={activeTheme}
       role="dialog"
       aria-modal="true"
       aria-label={t('TRAMS AI Voice Studio')}
       style={{
-        background:
-          'radial-gradient(circle at 50% 42%, rgba(14, 116, 144, 0.22) 0%, rgba(15, 23, 42, 0.96) 44%, rgba(3, 7, 18, 0.99) 100%)',
+        background: stageBackground,
+        colorScheme: darkTheme ? 'dark' : 'light',
       }}
-      className="fixed inset-0 h-[100dvh] z-50 flex flex-col justify-between backdrop-blur-2xl text-white p-3.5 sm:p-6 pb-[max(0.85rem,env(safe-area-inset-bottom))] overflow-y-auto"
+      className="fixed inset-0 h-[100dvh] z-50 flex flex-col justify-between text-ink p-3.5 sm:p-6 pb-[max(0.85rem,env(safe-area-inset-bottom))] overflow-y-auto overflow-x-hidden transition-colors duration-300"
     >
-      {/* Minimal Glass Top Bar */}
-      <div className="max-w-4xl w-full mx-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
+      {/* Ambient Theme-Matched Atmospheric Mesh + Subtle Architectural Dot Grid */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div
+          className="trams-voice-mesh-a absolute -top-24 -left-24 w-[420px] h-[420px] sm:w-[560px] sm:h-[560px] rounded-full blur-3xl"
+          style={{
+            background: `radial-gradient(circle, rgb(var(--trams-accent) / ${darkTheme ? '0.20' : '0.16'}) 0%, transparent 70%)`,
+          }}
+        />
+        <div
+          className="trams-voice-mesh-b absolute -bottom-28 -right-24 w-[420px] h-[420px] sm:w-[580px] sm:h-[580px] rounded-full blur-3xl"
+          style={{
+            background: `radial-gradient(circle, rgb(var(--trams-sidebar-accent) / ${darkTheme ? '0.20' : '0.18'}) 0%, transparent 70%)`,
+          }}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage: `radial-gradient(circle, rgb(var(--trams-heading) / ${darkTheme ? '0.09' : '0.07'}) 1px, transparent 1px)`,
+            backgroundSize: '26px 26px',
+            maskImage: 'radial-gradient(circle at 50% 46%, black 18%, transparent 74%)',
+            WebkitMaskImage: 'radial-gradient(circle at 50% 46%, black 18%, transparent 74%)',
+          }}
+        />
+      </div>
+
+      {/* Minimal Theme-Adaptive Glass Top Bar */}
+      <div className="relative z-10 max-w-5xl w-full mx-auto flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-full trams-aurora-orb trams-orb-mini flex items-center justify-center overflow-hidden shrink-0">
+          <div
+            className="w-9 h-9 trams-voice-core trams-orb-mini flex items-center justify-center overflow-hidden shrink-0"
+            style={{
+              background:
+                'radial-gradient(circle at 30% 24%, rgb(var(--trams-sidebar-surface)) 0%, rgb(var(--trams-sidebar)) 60%, rgb(var(--trams-sidebar-deep)) 100%)',
+            }}
+          >
             <span className="trams-orb-lobe trams-orb-lobe-a" style={{ background: lobePalette[0] }} />
             <span className="trams-orb-lobe trams-orb-lobe-b" style={{ background: lobePalette[1] }} />
-            <Sparkles className="relative z-10 w-3.5 h-3.5 text-white drop-shadow" />
+            <Mic className="relative z-10 w-4 h-4 text-white drop-shadow" />
           </div>
           <div className="flex items-center gap-2">
-            <p className="text-sm font-semibold tracking-tight text-white">TRAMS AI</p>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.14] text-[10px] font-medium text-cyan-200">
+            <p className="text-sm font-bold tracking-tight text-heading">TRAMS AI</p>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent-soft/90 border border-accent-border text-[10px] font-semibold text-accent-text backdrop-blur-md">
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  isListening ? 'bg-cyan-400 animate-pulse' : isSpeaking ? 'bg-emerald-400 animate-pulse' : 'bg-white/60'
+                  isSpeaking
+                    ? 'bg-success animate-pulse'
+                    : isListening
+                      ? 'bg-accent animate-pulse'
+                      : isThinking
+                        ? 'bg-orange animate-pulse'
+                        : 'bg-accent'
                 }`}
               />
-              {t('Live Voice')}
+              {phaseBadgeLabel}
             </span>
           </div>
         </div>
@@ -205,11 +361,10 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             aria-label={t('Voice language')}
             value={language}
             onChange={(e) => onChangeLanguage(e.target.value)}
-            style={{ colorScheme: 'dark' }}
-            className="px-2.5 py-1.5 sm:px-3 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.14] backdrop-blur-xl text-[11px] sm:text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-cyan-400/70 transition-colors"
+            className={selectClass}
           >
             {languageOptions.map((opt) => (
-              <option key={opt.value} value={opt.value} className="bg-slate-900 text-white">
+              <option key={opt.value} value={opt.value} className="bg-surface text-heading">
                 {opt.label}
               </option>
             ))}
@@ -221,14 +376,13 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 aria-label={t('Assistant Voice')}
                 value={selectedVoiceURI}
                 onChange={(e) => onChangeVoiceURI(e.target.value)}
-                style={{ colorScheme: 'dark' }}
-                className="flex-1 min-w-[100px] sm:flex-initial max-w-[140px] sm:max-w-[170px] px-2.5 py-1.5 sm:px-3 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.14] backdrop-blur-xl text-[11px] sm:text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-cyan-400/70 transition-colors"
+                className={`${selectClass} flex-1 min-w-[100px] sm:flex-initial max-w-[140px] sm:max-w-[170px]`}
               >
-                <option value="auto" className="bg-slate-900 text-white">
+                <option value="auto" className="bg-surface text-heading">
                   {t('Auto Voice')}
                 </option>
                 {availableVoices.map((v) => (
-                  <option key={v.voiceURI} value={v.voiceURI} className="bg-slate-900 text-white">
+                  <option key={v.voiceURI} value={v.voiceURI} className="bg-surface text-heading">
                     {v.name} ({v.lang})
                   </option>
                 ))}
@@ -238,11 +392,10 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 aria-label={t('Voice Tone')}
                 value={voicePreset}
                 onChange={(e) => onChangeVoicePreset(e.target.value as AiVoicePreset)}
-                style={{ colorScheme: 'dark' }}
-                className="px-2.5 py-1.5 sm:px-3 rounded-full bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.14] backdrop-blur-xl text-[11px] sm:text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-cyan-400/70 transition-colors"
+                className={selectClass}
               >
                 {VOICE_PRESET_OPTIONS.map((p) => (
-                  <option key={p.value} value={p.value} className="bg-slate-900 text-white">
+                  <option key={p.value} value={p.value} className="bg-surface text-heading">
                     {t(p.label)}
                   </option>
                 ))}
@@ -252,7 +405,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 type="button"
                 onClick={onPreviewVoice}
                 title={t('Test selected voice')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-white/[0.07] hover:bg-white/[0.14] border border-white/[0.14] backdrop-blur-xl text-[11px] sm:text-xs font-medium text-cyan-200 transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-surface/85 hover:bg-accent-soft border border-line hover:border-accent-border backdrop-blur-xl text-[11px] sm:text-xs font-medium text-accent-text shadow-card transition-colors"
               >
                 <Volume2 className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{t('Test')}</span>
@@ -263,10 +416,10 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
           <button
             type="button"
             onClick={onToggleAutoSpeak}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 rounded-full border backdrop-blur-xl text-[11px] sm:text-xs font-medium transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 rounded-full border backdrop-blur-xl text-[11px] sm:text-xs font-medium shadow-card transition-colors ${
               autoSpeak
-                ? 'bg-cyan-400/20 border-cyan-300/45 text-cyan-100'
-                : 'bg-white/[0.07] border-white/[0.14] text-slate-300'
+                ? 'bg-accent-soft border-accent-border text-accent-text'
+                : 'bg-surface/85 border-line text-secondary hover:text-heading'
             }`}
           >
             {autoSpeak ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
@@ -277,59 +430,162 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             type="button"
             onClick={onClose}
             aria-label={t('Close voice mode')}
-            className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/[0.07] hover:bg-white/[0.16] border border-white/[0.14] backdrop-blur-xl inline-flex items-center justify-center text-white/90 transition-colors shrink-0"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-surface/85 hover:bg-subtle border border-line hover:border-line-strong backdrop-blur-xl inline-flex items-center justify-center text-heading shadow-card transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Center Luminous Aurora Glass Orb + Clean Pill Action */}
-      <div className="max-w-2xl w-full mx-auto my-4 sm:my-8 flex flex-col items-center text-center space-y-5 sm:space-y-6">
-        <div className="relative flex flex-col items-center justify-center gap-5">
-          <div className="relative flex items-center justify-center w-44 h-44 sm:w-56 sm:h-56">
-            {/* Soft feathered atmospheric bloom */}
+      {/* Center Unique Design — Sculpted TRAMS Sonic Compass & Liquid-Aurora Voice Core */}
+      <div className="relative z-10 max-w-2xl w-full mx-auto my-4 sm:my-7 flex flex-col items-center text-center space-y-5 sm:space-y-6">
+        <div className="relative flex flex-col items-center justify-center gap-4 sm:gap-5">
+          <div
+            className={`relative flex items-center justify-center w-[238px] h-[238px] sm:w-[292px] sm:h-[292px] ${
+              isActiveWave || isThinking ? 'trams-gyro-fast' : ''
+            }`}
+          >
+            {/* Feathered Theme Bloom Halo */}
             <div
               aria-hidden="true"
-              className={`absolute inset-2 rounded-full blur-3xl transition-all duration-700 pointer-events-none ${
-                isSpeaking
-                  ? 'bg-emerald-400/35 scale-110'
-                  : isListening
-                    ? 'bg-cyan-400/40 scale-[1.15]'
-                    : isThinking
-                      ? 'bg-violet-500/35 scale-105'
-                      : 'bg-indigo-500/25 scale-95'
+              className={`absolute inset-4 rounded-full blur-3xl transition-all duration-700 pointer-events-none ${
+                isListening ? 'scale-[1.16] opacity-95' : isSpeaking ? 'scale-110 opacity-90' : isThinking ? 'scale-105 opacity-85' : 'scale-95 opacity-60'
               }`}
+              style={{
+                background: `radial-gradient(circle, rgb(${activeRgbVar} / ${darkTheme ? '0.45' : '0.32'}) 0%, transparent 72%)`,
+              }}
             />
 
-            {/* Delicate expanding pulse rings only when active */}
+            {/* Staggered Sonar Ripples when Active */}
             {isActiveWave && (
               <>
                 <span
                   aria-hidden="true"
-                  className={`absolute w-32 h-32 sm:w-40 sm:h-40 rounded-full border pointer-events-none trams-orb-ripple ${
-                    isSpeaking ? 'border-emerald-300/40' : 'border-cyan-300/45'
-                  }`}
+                  className="absolute w-[156px] h-[156px] sm:w-[192px] sm:h-[192px] rounded-full border pointer-events-none trams-orb-ripple"
+                  style={{ borderColor: `rgb(${activeRgbVar} / 0.55)` }}
                 />
                 <span
                   aria-hidden="true"
-                  style={{ animationDelay: '1.2s' }}
-                  className={`absolute w-32 h-32 sm:w-40 sm:h-40 rounded-full border pointer-events-none trams-orb-ripple ${
-                    isSpeaking ? 'border-cyan-300/35' : 'border-violet-300/40'
-                  }`}
+                  style={{ animationDelay: '1.2s', borderColor: `rgb(var(--trams-sidebar-accent) / 0.45)` }}
+                  className="absolute w-[156px] h-[156px] sm:w-[192px] sm:h-[192px] rounded-full border pointer-events-none trams-orb-ripple"
                 />
               </>
             )}
 
-            {/* Fluid Luminous Glass Sphere (NO chunky donut ring, NO cramped inside label) */}
+            {/* Outer Precision Gyro Dial + Counter-Rotating Arcs + Radial Equalizer Crown */}
+            <svg
+              viewBox="0 0 320 320"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+            >
+              {/* Soft concentric static reference track */}
+              <circle
+                cx="160"
+                cy="160"
+                r="142"
+                fill="none"
+                stroke={`rgb(var(--trams-heading) / ${darkTheme ? '0.14' : '0.10'})`}
+                strokeWidth="1"
+              />
+              <circle
+                cx="160"
+                cy="160"
+                r="122"
+                fill="none"
+                stroke={`rgb(${activeRgbVar} / 0.22)`}
+                strokeWidth="1"
+                strokeDasharray="3 7"
+              />
+
+              {/* Rotating Clockwise Compass Degree Ticks + Orbital Spark */}
+              <g className="trams-gyro-cw" style={{ transformOrigin: '160px 160px' }}>
+                {DIAL_TICKS.map((idx) => {
+                  const angle = idx * 7.5;
+                  const major = idx % 4 === 0;
+                  return (
+                    <line
+                      key={idx}
+                      x1="160"
+                      y1={major ? '11' : '15'}
+                      x2="160"
+                      y2="21"
+                      transform={`rotate(${angle} 160 160)`}
+                      stroke={major ? `rgb(${activeRgbVar} / 0.78)` : `rgb(var(--trams-heading) / ${darkTheme ? '0.24' : '0.20'})`}
+                      strokeWidth={major ? '2.2' : '1.2'}
+                      strokeLinecap="round"
+                    />
+                  );
+                })}
+                {/* Glowing Primary Orbital Arc + Node */}
+                <path
+                  d="M 160 18 A 142 142 0 0 1 283 89"
+                  fill="none"
+                  stroke={`rgb(${activeRgbVar})`}
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                  strokeOpacity="0.92"
+                />
+                <circle cx="283" cy="89" r="5" fill={`rgb(${activeRgbVar})`} />
+                <circle cx="283" cy="89" r="9.5" fill={`rgb(${activeRgbVar} / 0.28)`} />
+              </g>
+
+              {/* Counter-Rotating Inner Dual Arcs + Secondary Orbital Spark */}
+              <g className="trams-gyro-ccw" style={{ transformOrigin: '160px 160px' }}>
+                <path
+                  d="M 55 218 A 122 122 0 0 0 188 279"
+                  fill="none"
+                  stroke="rgb(var(--trams-sidebar-accent))"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                  strokeOpacity={isActiveWave || isThinking ? '0.95' : '0.68'}
+                />
+                <path
+                  d="M 134 41 A 122 122 0 0 1 258 94"
+                  fill="none"
+                  stroke={`rgb(${activeRgbVar})`}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeOpacity="0.6"
+                />
+                <circle cx="55" cy="218" r="4" fill="rgb(var(--trams-sidebar-accent))" />
+              </g>
+
+              {/* 20-Bar Radial Acoustic Equalizer Crown framing the sculpted core */}
+              {EQUALIZER_SPIKES.map((idx) => {
+                const angle = idx * 18;
+                const baseLen = isActiveWave ? 18 : isThinking ? 11 : 7;
+                const delay = (idx % 5) * 0.14;
+                return (
+                  <rect
+                    key={idx}
+                    x="158.1"
+                    y={58 - baseLen}
+                    width="3.8"
+                    height={baseLen}
+                    rx="1.9"
+                    transform={`rotate(${angle} 160 160)`}
+                    fill={idx % 2 === 0 ? `rgb(${activeRgbVar})` : 'rgb(var(--trams-sidebar-accent))'}
+                    fillOpacity={isActiveWave ? '0.95' : '0.45'}
+                    className={isActiveWave || isThinking ? 'trams-radial-spike' : ''}
+                    style={{ animationDelay: `${delay}s` }}
+                  />
+                );
+              })}
+            </svg>
+
+            {/* Sculpted Liquid-Glass Center Medallion (Always high contrast on light & dark themes) */}
             <button
               type="button"
               onClick={isSpeaking ? onStopSpeaking : onToggleMic}
               disabled={!voiceSupported || confirmingProposal || phase === 'thinking'}
               aria-label={actionPillLabel}
-              className={`group trams-aurora-orb w-32 h-32 sm:w-40 sm:h-40 overflow-hidden flex items-center justify-center cursor-pointer transition-all duration-500 ease-out focus:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300/60 disabled:opacity-75 disabled:cursor-not-allowed ${orbStateClass}`}
+              style={{
+                background:
+                  'radial-gradient(circle at 30% 22%, rgb(var(--trams-sidebar-surface)) 0%, rgb(var(--trams-sidebar)) 56%, rgb(var(--trams-sidebar-deep)) 100%)',
+              }}
+              className={`group trams-voice-core w-[134px] h-[134px] sm:w-[162px] sm:h-[162px] overflow-hidden flex items-center justify-center cursor-pointer transition-all duration-500 ease-out focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/55 disabled:opacity-75 disabled:cursor-not-allowed ${coreStateClass}`}
             >
-              {/* Drifting plasma aurora lobes inside the sphere */}
+              {/* Drifting Theme-Matched Plasma Lobes */}
               <span
                 aria-hidden="true"
                 className="trams-orb-lobe trams-orb-lobe-a"
@@ -346,81 +602,85 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 style={{ background: lobePalette[2] }}
               />
 
-              {/* Subtle top specular glass reflection */}
+              {/* Sculpted Top Specular Glass Crescent */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-4 top-2 h-10 sm:h-12 rounded-full bg-gradient-to-b from-white/35 via-white/10 to-transparent blur-[2px]"
+                className="pointer-events-none absolute inset-x-5 top-2.5 h-9 sm:h-11 rounded-full bg-gradient-to-b from-white/35 via-white/10 to-transparent blur-[2px]"
               />
 
-              {/* Soft inner vignette so icon/bars pop sharply */}
+              {/* Subtle Inner Vignette for Razor-Sharp Glyph Pop */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_center,rgba(2,6,23,0.18)_0%,rgba(2,6,23,0.34)_75%,rgba(2,6,23,0.62)_100%)]"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(0,0,0,0.08)_0%,rgba(0,0,0,0.28)_72%,rgba(0,0,0,0.58)_100%)]"
               />
 
-              {/* Minimal center symbol: pure waveform when active, crisp Mic when idle, Sparkles when thinking */}
+              {/* Unique Center Visual: Sculpted Mic / 9-Bar Voiceprint / Spinning Diamond Spark */}
               <span className="relative z-10 flex items-center justify-center">
                 {isActiveWave ? (
-                  <span className="flex items-center justify-center gap-1.5" aria-hidden="true">
+                  <span className="flex items-center justify-center gap-[5px]" aria-hidden="true">
                     {CENTER_WAVE_BARS.map((bar, idx) => (
                       <span
                         key={idx}
                         style={{ animationDelay: `${bar.delay}s` }}
-                        className={`w-1 sm:w-[5px] ${bar.height} rounded-full trams-wave-bar bg-white shadow-[0_0_12px_rgba(255,255,255,0.65)]`}
+                        className={`w-[4px] sm:w-[4.5px] ${bar.height} rounded-full trams-wave-bar bg-white shadow-[0_0_12px_rgba(255,255,255,0.75)]`}
                       />
                     ))}
                   </span>
                 ) : isThinking ? (
-                  <Sparkles className="w-9 h-9 sm:w-11 sm:h-11 text-white drop-shadow-[0_0_16px_rgba(255,255,255,0.75)] animate-pulse" />
+                  <span className="relative flex items-center justify-center">
+                    <span
+                      aria-hidden="true"
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border border-white/50 rotate-45 animate-spin [animation-duration:6s]"
+                    />
+                    <Sparkles className="absolute w-9 h-9 sm:w-10 sm:h-10 text-white drop-shadow-[0_0_16px_rgba(255,255,255,0.8)] animate-pulse" />
+                  </span>
                 ) : (
-                  <Mic className="w-9 h-9 sm:w-11 sm:h-11 stroke-[1.7] text-white drop-shadow-[0_2px_14px_rgba(255,255,255,0.55)] transition-transform duration-300 group-hover:scale-110" />
+                  <SculptedMicGlyph />
                 )}
               </span>
             </button>
           </div>
 
-          {/* Spacious Glass Pill CTA & Subtitle Below Orb */}
+          {/* Theme-Keyed Pill Action Button & Subtitle Below the Core */}
           <div className="flex flex-col items-center gap-2">
             <button
               type="button"
               onClick={isSpeaking ? onStopSpeaking : onToggleMic}
               disabled={!voiceSupported || confirmingProposal || phase === 'thinking'}
-              className={`inline-flex items-center gap-2 px-5 py-2 rounded-full border backdrop-blur-xl text-xs sm:text-[13px] font-semibold tracking-wide transition-all disabled:opacity-60 ${
+              className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-full border text-xs sm:text-[13px] font-bold tracking-wide shadow-card-hover transition-all disabled:opacity-60 ${
                 isSpeaking
-                  ? 'bg-emerald-400/20 border-emerald-300/45 text-emerald-100 hover:bg-emerald-400/30'
+                  ? 'bg-success text-white border-success hover:brightness-105'
                   : isListening
-                    ? 'bg-cyan-400/20 border-cyan-300/50 text-cyan-100 hover:bg-cyan-400/30'
-                    : 'bg-white/[0.10] border-white/[0.20] text-white hover:bg-white/[0.16]'
+                    ? 'bg-danger text-white border-danger hover:brightness-105'
+                    : 'bg-accent text-accent-ink border-accent hover:bg-accent-hover'
               }`}
             >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  isSpeaking
-                    ? 'bg-emerald-300 animate-pulse'
-                    : isListening
-                      ? 'bg-cyan-300 animate-pulse'
-                      : isThinking
-                        ? 'bg-violet-300 animate-pulse'
-                        : 'bg-white/80'
+                  isSpeaking || isListening
+                    ? 'bg-white animate-pulse'
+                    : isThinking
+                      ? 'bg-current opacity-80 animate-pulse'
+                      : 'bg-current opacity-85'
                 }`}
               />
               <span>{actionPillLabel}</span>
             </button>
-            <p className="text-xs sm:text-sm font-medium text-slate-300/90 tracking-wide">
+            <p className="text-xs sm:text-sm font-medium text-secondary tracking-wide">
               {statusHeadline}
             </p>
           </div>
         </div>
 
-        <div className="space-y-2 w-full">
+        <div className="space-y-2.5 w-full">
           {(liveTranscript || lastUserPrompt) && (
-            <div className="rounded-3xl bg-white/[0.06] border border-white/[0.14] backdrop-blur-xl px-5 py-3.5 text-base sm:text-lg font-medium text-white shadow-[0_8px_30px_rgba(0,0,0,0.3)] flex items-center justify-between gap-3">
+            <div className="rounded-3xl bg-surface/85 border border-line backdrop-blur-xl px-5 py-3.5 text-base sm:text-lg font-medium text-heading shadow-card-hover flex items-center justify-between gap-3">
               <span className="flex-1 text-left">“{liveTranscript || lastUserPrompt}”</span>
               {!isListening && lastUserPrompt && onEditTranscript && (
                 <button
                   type="button"
                   onClick={() => onEditTranscript(lastUserPrompt)}
-                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.10] hover:bg-white/[0.18] border border-white/[0.18] text-[11px] font-semibold text-cyan-200 transition-colors"
+                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-accent-soft hover:bg-subtle border border-accent-border text-[11px] font-semibold text-accent-text transition-colors"
                 >
                   <Pencil className="w-3 h-3" />
                   <span>{t('Edit')}</span>
@@ -430,13 +690,13 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
           )}
 
           {voiceError && (
-            <p className="text-xs font-medium text-rose-200 bg-rose-950/90 border border-rose-400/50 rounded-xl px-3 py-2">
+            <p className="text-xs font-medium text-danger-text bg-danger/10 border border-danger/40 rounded-xl px-3 py-2">
               {voiceError}
             </p>
           )}
 
           {!voiceSupported && (
-            <p className="text-xs font-medium text-amber-100 bg-amber-950/90 border border-amber-400/50 rounded-xl px-3 py-2">
+            <p className="text-xs font-medium text-warning-text bg-warning/10 border border-warning/40 rounded-xl px-3 py-2">
               {t('Live browser speech recognition is unavailable here. Open over HTTPS in Google Chrome, Edge, or Safari with mic access enabled, or switch to Keyboard Chat.')}
             </p>
           )}
@@ -445,10 +705,10 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
         {/* Voice Confirmation Card inside Overlay */}
         {pendingProposal && (
           <div
-            className={`w-full text-left rounded-2xl border p-4 sm:p-5 backdrop-blur-xl space-y-3 shadow-xl ${
+            className={`w-full text-left rounded-2xl border p-4 sm:p-5 backdrop-blur-xl space-y-3 shadow-card-hover ${
               pendingProposal.isDestructive
-                ? 'bg-rose-950/90 border-rose-400/60'
-                : 'bg-amber-950/65 border-orange/80'
+                ? 'bg-danger/10 border-danger/60'
+                : 'bg-orange/10 border-orange/70'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -456,38 +716,38 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 <Badge color={pendingProposal.isDestructive ? 'red' : 'orange'}>
                   {pendingProposal.isDestructive ? 'Voice Destructive Confirm' : 'Voice Confirmation'}
                 </Badge>
-                <span className="text-xs text-slate-200 font-mono">
+                <span className="text-xs text-secondary font-mono">
                   {pendingProposal.companyName} · {pendingProposal.recordLabel}
                 </span>
               </div>
               {isListening && (
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-300">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-success-text">
+                  <span className="w-2 h-2 rounded-full bg-success animate-ping" />
                   {t('Listening for voice command...')}
                 </span>
               )}
             </div>
 
-            <p className="text-sm font-semibold text-white">{pendingProposal.summary}</p>
+            <p className="text-sm font-semibold text-heading">{pendingProposal.summary}</p>
 
             {pendingProposal.changes.length > 0 && (
-              <div className="rounded-xl border border-white/20 bg-slate-950/90 overflow-x-auto text-xs">
+              <div className="rounded-xl border border-line bg-surface/95 overflow-x-auto text-xs">
                 <table className="w-full min-w-[300px] text-left border-collapse">
                   <thead>
-                    <tr className="border-b border-white/15 text-slate-200">
+                    <tr className="border-b border-line bg-table-subtle text-heading">
                       <th className="py-1.5 px-3">{t('Field')}</th>
                       <th className="py-1.5 px-3">{t('Before')}</th>
                       <th className="py-1.5 px-3">{t('After')}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/10">
+                  <tbody className="divide-y divide-line">
                     {pendingProposal.changes.map((c, idx) => (
                       <tr key={idx}>
-                        <td className="py-1.5 px-3 font-medium text-slate-100">{c.field}</td>
-                        <td className="py-1.5 px-3 text-slate-300">{c.before ?? '-'}</td>
+                        <td className="py-1.5 px-3 font-medium text-heading">{c.field}</td>
+                        <td className="py-1.5 px-3 text-secondary">{c.before ?? '-'}</td>
                         <td
                           className={`py-1.5 px-3 font-semibold ${
-                            pendingProposal.isDestructive ? 'text-rose-300' : 'text-amber-300'
+                            pendingProposal.isDestructive ? 'text-danger-text' : 'text-orange-text'
                           }`}
                         >
                           {c.after ?? '-'}
@@ -500,7 +760,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             )}
 
             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 pt-1">
-              <p className="text-[11px] text-slate-200">
+              <p className="text-[11px] text-secondary">
                 {pendingProposal.isDestructive
                   ? t('Say "Confirm delete" or tap Confirm Delete below')
                   : t('Say "Confirm" / "Yes" / "Seri" to save, or "Cancel" / "Venaam"')}
@@ -533,8 +793,8 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
 
         {/* Voice Clarification Chips */}
         {clarificationOptions.length > 0 && !pendingProposal && (
-          <div className="w-full text-left rounded-3xl border border-cyan-300/25 bg-white/[0.06] backdrop-blur-xl p-4 space-y-2.5 shadow-lg">
-            <p className="text-xs font-medium text-cyan-200">
+          <div className="w-full text-left rounded-3xl border border-accent-border bg-surface/85 backdrop-blur-xl p-4 space-y-2.5 shadow-card-hover">
+            <p className="text-xs font-medium text-accent-text">
               {t('Select an option by tapping or saying "Option 1", "Option 2"...')}
             </p>
             <div className="flex flex-wrap gap-2">
@@ -543,9 +803,9 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                   key={`${opt.value}-${idx}`}
                   type="button"
                   onClick={() => onSelectClarification(opt.value)}
-                  className="px-3.5 py-2 rounded-2xl border border-white/[0.16] bg-white/[0.08] hover:bg-cyan-400/20 hover:border-cyan-300/45 text-xs font-medium text-white text-left transition-colors"
+                  className="px-3.5 py-2 rounded-2xl border border-line bg-elevated hover:bg-accent-soft hover:border-accent-border text-xs font-medium text-heading text-left transition-colors"
                 >
-                  <span className="text-cyan-300 mr-1.5 font-mono">#{idx + 1}</span>
+                  <span className="text-accent-text mr-1.5 font-mono font-bold">#{idx + 1}</span>
                   {opt.label}
                 </button>
               ))}
@@ -555,19 +815,19 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
 
         {/* Assistant Reply Caption */}
         {lastAssistantReply && !pendingProposal && (
-          <div className="w-full text-left rounded-3xl bg-white/[0.06] border border-white/[0.14] backdrop-blur-xl px-5 py-3.5 text-sm text-white/95 leading-relaxed max-h-44 overflow-y-auto whitespace-pre-wrap shadow-lg">
+          <div className="w-full text-left rounded-3xl bg-surface/85 border border-line backdrop-blur-xl px-5 py-3.5 text-sm text-ink leading-relaxed max-h-44 overflow-y-auto whitespace-pre-wrap shadow-card-hover">
             {lastAssistantReply}
           </div>
         )}
       </div>
 
-      {/* Floating Glass Bottom Control Dock */}
-      <div className="max-w-2xl w-full mx-auto flex justify-center pb-1">
-        <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/[0.14] bg-white/[0.07] backdrop-blur-xl p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.45)]">
+      {/* Theme-Adaptive Floating Glass Bottom Control Dock */}
+      <div className="relative z-10 max-w-2xl w-full mx-auto flex justify-center pb-1">
+        <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-line bg-surface/85 backdrop-blur-xl p-1.5 shadow-card-hover">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-transparent hover:bg-white/[0.10] text-xs font-medium text-white/90 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-transparent hover:bg-subtle text-xs font-medium text-heading transition-colors"
           >
             <Keyboard className="w-4 h-4" />
             <span>{t('Keyboard Chat')}</span>
@@ -578,10 +838,10 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
               type="button"
               onClick={onToggleMic}
               disabled={confirmingProposal || phase === 'thinking'}
-              className={`inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-semibold transition-all disabled:opacity-60 ${
+              className={`inline-flex items-center gap-2 px-5 py-2 rounded-full text-xs font-bold transition-all disabled:opacity-60 ${
                 isListening
-                  ? 'bg-rose-500 hover:bg-rose-400 text-white shadow-[0_0_24px_rgba(244,63,94,0.45)]'
-                  : 'bg-white text-slate-950 hover:bg-cyan-100 shadow-[0_0_24px_rgba(255,255,255,0.28)]'
+                  ? 'bg-danger hover:brightness-105 text-white shadow-[0_0_22px_rgb(var(--trams-danger)/0.4)]'
+                  : 'bg-accent hover:bg-accent-hover text-accent-ink shadow-[0_0_22px_rgb(var(--trams-accent)/0.32)]'
               }`}
             >
               {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
@@ -593,7 +853,7 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
             <button
               type="button"
               onClick={onStopSpeaking}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-xs font-medium text-amber-100 transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-warning/15 hover:bg-warning/25 border border-warning/45 text-xs font-semibold text-warning-text transition-colors"
             >
               <VolumeX className="w-4 h-4" />
               <span>{t('Mute')}</span>
