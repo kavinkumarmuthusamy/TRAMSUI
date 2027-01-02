@@ -34,6 +34,7 @@ import { aiService } from '@/services/ai.service';
 import {
   driversService,
   fuelTypesService,
+  implementAssetsService,
   implementationMastersService,
   jobsService,
   maintenanceTypesService,
@@ -54,8 +55,10 @@ import type {
   AiProviderInfoDto,
   AiRagCitationDto,
   AiUsageSummaryItemDto,
+  CustomerDropdownDto,
   DriverOperatorDto,
   FuelTypeDto,
+  ImplementAssetDto,
   ImplementationMasterDto,
   JobDto,
   MaintenanceTypeDto,
@@ -380,6 +383,8 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
   const [vehicleBrands, setVehicleBrands] = useState<VehicleBrandDto[]>([]);
   const [fuelTypes, setFuelTypes] = useState<FuelTypeDto[]>([]);
   const [implementationMasters, setImplementationMasters] = useState<ImplementationMasterDto[]>([]);
+  const [implementsList, setImplementsList] = useState<ImplementAssetDto[]>([]);
+  const [customersList, setCustomersList] = useState<CustomerDropdownDto[]>([]);
   const [approvedFeedbacks, setApprovedFeedbacks] = useState<AiFeedbackDto[]>([]);
   const [recentJobs, setRecentJobs] = useState<JobDto[]>([]);
   const [driversList, setDriversList] = useState<DriverOperatorDto[]>([]);
@@ -531,6 +536,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
 
   const canViewJobsLookup = canAccessAny(['jobs']);
   const canViewDriversLookup = canAccessAny(['drivers']);
+  const canViewImplementsLookup = canAccessAny(['implements', 'implementation_masters', 'rate_cards', 'jobs']);
 
   const loadInitial = useCallback(async () => {
     setLoadingConvos(true);
@@ -545,6 +551,8 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         vBrandRes,
         fuelRes,
         implMasterRes,
+        implAssetsRes,
+        customersRes,
         feedbackRes,
         jobsRes,
         driversRes,
@@ -558,9 +566,15 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
         vehicleBrandsService.getAll({ pageNumber: 1, pageSize: 100 }),
         fuelTypesService.getAll({ pageNumber: 1, pageSize: 100 }),
         implementationMastersService.getAll({ pageNumber: 1, pageSize: 100 }),
+        canViewImplementsLookup
+          ? implementAssetsService.getAll({ pageNumber: 1, pageSize: 100 })
+          : Promise.resolve(null),
+        canViewJobsLookup
+          ? jobsService.getCustomers({ pageNumber: 1, pageSize: 100 })
+          : Promise.resolve(null),
         aiService.listFeedback().catch(() => [] as AiFeedbackDto[]),
         canViewJobsLookup ? jobsService.getAll({ pageNumber: 1, pageSize: 5 }) : Promise.resolve(null),
-        canViewDriversLookup ? driversService.getAll({ pageNumber: 1, pageSize: 5 }) : Promise.resolve(null),
+        canViewDriversLookup ? driversService.getAll({ pageNumber: 1, pageSize: 100 }) : Promise.resolve(null),
       ]);
 
       if (provList.status === 'fulfilled') {
@@ -590,6 +604,12 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
       if (vBrandRes.status === 'fulfilled') setVehicleBrands(vBrandRes.value.items || []);
       if (fuelRes.status === 'fulfilled') setFuelTypes(fuelRes.value.items || []);
       if (implMasterRes.status === 'fulfilled') setImplementationMasters(implMasterRes.value.items || []);
+      if (implAssetsRes.status === 'fulfilled' && implAssetsRes.value) {
+        setImplementsList(implAssetsRes.value.items || []);
+      }
+      if (customersRes.status === 'fulfilled' && customersRes.value) {
+        setCustomersList(customersRes.value.items || []);
+      }
       if (feedbackRes.status === 'fulfilled') setApprovedFeedbacks(feedbackRes.value || []);
       if (jobsRes.status === 'fulfilled' && jobsRes.value) setRecentJobs(jobsRes.value.items || []);
       if (driversRes.status === 'fulfilled' && driversRes.value) setDriversList(driversRes.value.items || []);
@@ -598,7 +618,7 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
     } finally {
       setLoadingConvos(false);
     }
-  }, [canViewJobsLookup, canViewDriversLookup]);
+  }, [canViewJobsLookup, canViewDriversLookup, canViewImplementsLookup]);
 
   useEffect(() => {
     void loadInitial();
@@ -2229,6 +2249,18 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
                     isLiveListening={isLiveListening}
                     voiceConfirmArmed={voiceConfirmArmed}
                     liveTranscript={liveTranscript}
+                    lookups={{
+                      vehicles,
+                      vehicleTypes,
+                      vehicleCategories,
+                      vehicleBrands,
+                      fuelTypes,
+                      implementationMasters,
+                      implementsList,
+                      customersList,
+                      driversList,
+                      maintenanceTypes,
+                    }}
                     onToggleInlineVoiceConfirm={handleToggleInlineVoiceConfirm}
                     onReviseProposal={handleReviseProposal}
                     onConfirmProposal={() => void handleConfirmProposal()}
