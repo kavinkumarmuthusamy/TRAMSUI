@@ -1226,15 +1226,13 @@
 }
 
 .trams-gyro-cw {
-  transform-box: view-box;
-  transform-origin: 160px 160px;
+  transform-origin: 50% 50%;
   animation: tramsGyroSpinCW 28s linear infinite;
   will-change: transform;
 }
 
 .trams-gyro-ccw {
-  transform-box: view-box;
-  transform-origin: 160px 160px;
+  transform-origin: 50% 50%;
   animation: tramsGyroSpinCCW 20s linear infinite;
   will-change: transform;
 }
@@ -1291,7 +1289,7 @@
 
 .trams-radial-spike {
   transform-box: fill-box;
-  transform-origin: center;
+  transform-origin: 50% 100%;
   animation: tramsRadialSpike 1.15s ease-in-out infinite;
 }
 

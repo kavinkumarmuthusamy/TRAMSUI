@@ -280,11 +280,11 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
         ];
 
   const stageBackground = darkTheme
-    ? `radial-gradient(ellipse 68% 58% at 50% 42%, rgb(${activeRgbVar} / 0.22) 0%, rgb(var(--trams-bg) / 0.97) 54%, rgb(var(--trams-sidebar-deep) / 0.99) 100%)`
-    : `radial-gradient(ellipse 72% 60% at 50% 42%, rgb(${activeRgbVar} / 0.16) 0%, rgb(var(--trams-elevated) / 0.96) 52%, rgb(var(--trams-bg) / 0.99) 100%)`;
+    ? `radial-gradient(ellipse 68% 58% at 50% 42%, rgb(${activeRgbVar} / 0.24) 0%, rgb(var(--trams-bg)) 56%, rgb(var(--trams-sidebar-deep)) 100%)`
+    : `radial-gradient(ellipse 72% 60% at 50% 42%, rgb(${activeRgbVar} / 0.16) 0%, rgba(255, 255, 255, 0) 68%), linear-gradient(180deg, rgb(var(--trams-elevated)) 0%, rgb(var(--trams-bg)) 100%)`;
 
   const selectClass =
-    'px-2.5 py-1.5 sm:px-3 rounded-full bg-surface/85 hover:bg-surface border border-line hover:border-accent-border backdrop-blur-xl text-[11px] sm:text-xs font-medium text-heading shadow-card focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors';
+    'px-2.5 py-1.5 sm:px-3 rounded-full bg-surface/95 hover:bg-surface border border-line hover:border-accent-border text-[11px] sm:text-xs font-medium text-heading shadow-card focus:outline-none focus:ring-2 focus:ring-accent/40 transition-colors';
 
   return (
     <div
@@ -293,10 +293,11 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
       aria-modal="true"
       aria-label={t('TRAMS AI Voice Studio')}
       style={{
-        background: stageBackground,
+        backgroundColor: 'rgb(var(--trams-bg))',
+        backgroundImage: stageBackground,
         colorScheme: darkTheme ? 'dark' : 'light',
       }}
-      className="fixed inset-0 h-[100dvh] z-50 flex flex-col justify-between text-ink p-3.5 sm:p-6 pb-[max(0.85rem,env(safe-area-inset-bottom))] overflow-y-auto overflow-x-hidden transition-colors duration-300"
+      className="fixed inset-0 h-[100dvh] z-50 flex flex-col justify-between bg-canvas text-ink p-3.5 sm:p-6 pb-[max(0.85rem,env(safe-area-inset-bottom))] overflow-y-auto overflow-x-hidden transition-colors duration-300"
     >
       {/* Ambient Theme-Matched Atmospheric Mesh + Subtle Architectural Dot Grid */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -439,9 +440,9 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
 
       {/* Center Unique Design — Sculpted TRAMS Sonic Compass & Liquid-Aurora Voice Core */}
       <div className="relative z-10 max-w-2xl w-full mx-auto my-4 sm:my-7 flex flex-col items-center text-center space-y-5 sm:space-y-6">
-        <div className="relative flex flex-col items-center justify-center gap-4 sm:gap-5">
+        <div className="relative flex flex-col items-center justify-center gap-6 sm:gap-7">
           <div
-            className={`relative flex items-center justify-center w-[238px] h-[238px] sm:w-[292px] sm:h-[292px] ${
+            className={`relative flex items-center justify-center w-[248px] h-[248px] sm:w-[300px] sm:h-[300px] ${
               isActiveWave || isThinking ? 'trams-gyro-fast' : ''
             }`}
           >
@@ -472,13 +473,12 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
               </>
             )}
 
-            {/* Outer Precision Gyro Dial + Counter-Rotating Arcs + Radial Equalizer Crown */}
+            {/* Static Concentric Reference Tracks + Radial 20-Bar Equalizer Crown */}
             <svg
               viewBox="0 0 320 320"
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
+              className="pointer-events-none absolute inset-0 w-full h-full"
             >
-              {/* Soft concentric static reference track */}
               <circle
                 cx="160"
                 cy="160"
@@ -492,85 +492,92 @@ export const AiVoiceOverlay: React.FC<AiVoiceOverlayProps> = ({
                 cy="160"
                 r="122"
                 fill="none"
-                stroke={`rgb(${activeRgbVar} / 0.22)`}
+                stroke={`rgb(${activeRgbVar} / 0.24)`}
                 strokeWidth="1"
                 strokeDasharray="3 7"
               />
 
-              {/* Rotating Clockwise Compass Degree Ticks + Orbital Spark */}
-              <g className="trams-gyro-cw" style={{ transformOrigin: '160px 160px' }}>
-                {DIAL_TICKS.map((idx) => {
-                  const angle = idx * 7.5;
-                  const major = idx % 4 === 0;
-                  return (
-                    <line
-                      key={idx}
-                      x1="160"
-                      y1={major ? '11' : '15'}
-                      x2="160"
-                      y2="21"
-                      transform={`rotate(${angle} 160 160)`}
-                      stroke={major ? `rgb(${activeRgbVar} / 0.78)` : `rgb(var(--trams-heading) / ${darkTheme ? '0.24' : '0.20'})`}
-                      strokeWidth={major ? '2.2' : '1.2'}
-                      strokeLinecap="round"
-                    />
-                  );
-                })}
-                {/* Glowing Primary Orbital Arc + Node */}
-                <path
-                  d="M 160 18 A 142 142 0 0 1 283 89"
-                  fill="none"
-                  stroke={`rgb(${activeRgbVar})`}
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                  strokeOpacity="0.92"
-                />
-                <circle cx="283" cy="89" r="5" fill={`rgb(${activeRgbVar})`} />
-                <circle cx="283" cy="89" r="9.5" fill={`rgb(${activeRgbVar} / 0.28)`} />
-              </g>
-
-              {/* Counter-Rotating Inner Dual Arcs + Secondary Orbital Spark */}
-              <g className="trams-gyro-ccw" style={{ transformOrigin: '160px 160px' }}>
-                <path
-                  d="M 55 218 A 122 122 0 0 0 188 279"
-                  fill="none"
-                  stroke="rgb(var(--trams-sidebar-accent))"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeOpacity={isActiveWave || isThinking ? '0.95' : '0.68'}
-                />
-                <path
-                  d="M 134 41 A 122 122 0 0 1 258 94"
-                  fill="none"
-                  stroke={`rgb(${activeRgbVar})`}
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeOpacity="0.6"
-                />
-                <circle cx="55" cy="218" r="4" fill="rgb(var(--trams-sidebar-accent))" />
-              </g>
-
-              {/* 20-Bar Radial Acoustic Equalizer Crown framing the sculpted core */}
+              {/* 20-Bar Radial Acoustic Equalizer Crown (rotation on outer <g>, scaleY on inner <rect>!) */}
               {EQUALIZER_SPIKES.map((idx) => {
                 const angle = idx * 18;
                 const baseLen = isActiveWave ? 18 : isThinking ? 11 : 7;
                 const delay = (idx % 5) * 0.14;
                 return (
-                  <rect
+                  <g key={idx} transform={`rotate(${angle} 160 160)`}>
+                    <rect
+                      x="158.1"
+                      y={60 - baseLen}
+                      width="3.8"
+                      height={baseLen}
+                      rx="1.9"
+                      fill={idx % 2 === 0 ? `rgb(${activeRgbVar})` : 'rgb(var(--trams-sidebar-accent))'}
+                      fillOpacity={isActiveWave ? '0.95' : '0.45'}
+                      className={isActiveWave || isThinking ? 'trams-radial-spike' : ''}
+                      style={{ animationDelay: `${delay}s` }}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+
+            {/* Rotating Clockwise Compass Degree Ticks + Orbital Spark (separate SVG = true 50% 50% center!) */}
+            <svg
+              viewBox="0 0 320 320"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full trams-gyro-cw"
+            >
+              {DIAL_TICKS.map((idx) => {
+                const angle = idx * 7.5;
+                const major = idx % 4 === 0;
+                return (
+                  <line
                     key={idx}
-                    x="158.1"
-                    y={58 - baseLen}
-                    width="3.8"
-                    height={baseLen}
-                    rx="1.9"
+                    x1="160"
+                    y1={major ? '11' : '15'}
+                    x2="160"
+                    y2="21"
                     transform={`rotate(${angle} 160 160)`}
-                    fill={idx % 2 === 0 ? `rgb(${activeRgbVar})` : 'rgb(var(--trams-sidebar-accent))'}
-                    fillOpacity={isActiveWave ? '0.95' : '0.45'}
-                    className={isActiveWave || isThinking ? 'trams-radial-spike' : ''}
-                    style={{ animationDelay: `${delay}s` }}
+                    stroke={major ? `rgb(${activeRgbVar} / 0.78)` : `rgb(var(--trams-heading) / ${darkTheme ? '0.24' : '0.20'})`}
+                    strokeWidth={major ? '2.2' : '1.2'}
+                    strokeLinecap="round"
                   />
                 );
               })}
+              <path
+                d="M 160 18 A 142 142 0 0 1 283 89"
+                fill="none"
+                stroke={`rgb(${activeRgbVar})`}
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                strokeOpacity="0.92"
+              />
+              <circle cx="283" cy="89" r="5" fill={`rgb(${activeRgbVar})`} />
+              <circle cx="283" cy="89" r="9.5" fill={`rgb(${activeRgbVar} / 0.28)`} />
+            </svg>
+
+            {/* Counter-Rotating Inner Dual Arcs + Secondary Orbital Spark (separate SVG = true 50% 50% center!) */}
+            <svg
+              viewBox="0 0 320 320"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full trams-gyro-ccw"
+            >
+              <path
+                d="M 55 218 A 122 122 0 0 0 188 279"
+                fill="none"
+                stroke="rgb(var(--trams-sidebar-accent))"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeOpacity={isActiveWave || isThinking ? '0.95' : '0.68'}
+              />
+              <path
+                d="M 134 41 A 122 122 0 0 1 258 94"
+                fill="none"
+                stroke={`rgb(${activeRgbVar})`}
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeOpacity="0.6"
+              />
+              <circle cx="55" cy="218" r="4" fill="rgb(var(--trams-sidebar-accent))" />
             </svg>
 
             {/* Sculpted Liquid-Glass Center Medallion (Always high contrast on light & dark themes) */}
