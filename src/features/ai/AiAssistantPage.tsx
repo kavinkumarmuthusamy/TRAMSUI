@@ -440,13 +440,15 @@ export const AiAssistantPage: React.FC<AiAssistantPageProps> = ({
     });
   }, [vehicles, recentJobs, driversList, implementationMasters, approvedFeedbacks, screenContext]);
 
-  const composerSampleOptions = useMemo(() => {
-    const livePrompt = visibleStarterCards[0]?.prompt;
-    const secondPrompt = orderedQuickPrompts[1]?.prompt;
-    return Array.from(
-      new Set([livePrompt, secondPrompt, 'Fuel 2500 Express 12674 UPI'].filter((s): s is string => Boolean(s)))
-    );
-  }, [visibleStarterCards, orderedQuickPrompts]);
+  const composerSampleOptions = useMemo(
+    () => [
+      `Fuel 2500 ${NEUTRAL_ASSET_EXAMPLE} UPI`,
+      `${NEUTRAL_CLIENT_EXAMPLE} ${NEUTRAL_ASSET_EXAMPLE} 4 hours rate 1200`,
+      `${NEUTRAL_CLIENT_EXAMPLE} 5000 paid UPI`,
+      `Full joined report ${NEUTRAL_ASSET_EXAMPLE} this month`,
+    ],
+    []
+  );
 
   const composerSample = usePlaceholderSample({
     sampleValue: composerSampleOptions,

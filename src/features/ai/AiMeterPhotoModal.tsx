@@ -453,20 +453,15 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
     [fuelTypes]
   );
 
-  const clueSampleOptions = useMemo(() => {
-    const dynamicSamples = vehicles
-      .slice(0, 2)
-      .map((v) => [v.vehicleNumber, v.brandName, v.modelName].filter(Boolean).join(' ').trim())
-      .filter(Boolean);
-    return Array.from(
-      new Set([...dynamicSamples, 'Express 12674 Electric Train', 'AB12CD3456 Cargo EV', 'Heavy Plough Unit'])
-    );
-  }, [vehicles]);
+  const clueSampleOptions = useMemo(
+    () => ['Express 12674 Electric Train', 'AB12CD3456 Cargo EV', 'Heavy Plough Unit'],
+    []
+  );
 
-  const hintPlateSamples = useMemo(() => {
-    const firstVeh = vehicles.find((v) => Boolean(v.vehicleNumber))?.vehicleNumber;
-    return firstVeh ? [firstVeh, 'Express 12674', 'AB12CD3456'] : ['Express 12674', 'AB12CD3456', 'TRK-104'];
-  }, [vehicles]);
+  const hintPlateSamples = useMemo(
+    () => ['Express 12674', 'AB12CD3456', 'TRK-104'],
+    []
+  );
 
   const cleanWarnings = useMemo(() => {
     return (meterAnalysis?.warnings || []).filter((w) => {
@@ -996,7 +991,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                                 list="ai-impl-masters"
                                 value={card.implementCategory}
                                 onChange={(e) => updateImplementCard(card.id, { implementCategory: e.target.value })}
-                                placeholder="e.g. Spring Cultivator, Rotavator"
+                                placeholder="e.g. Heavy Plough Unit, Tiller Attachment"
                                 className={`w-full px-3 py-1.5 rounded-xl border bg-surface text-ink font-semibold ${
                                   !card.implementCategory.trim() ? 'border-warning bg-warning/5' : 'border-line'
                                 }`}
@@ -1008,7 +1003,7 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
                                 type="text"
                                 value={card.implementName}
                                 onChange={(e) => updateImplementCard(card.id, { implementName: e.target.value })}
-                                placeholder="e.g. Spring Cultivator"
+                                placeholder="e.g. Heavy Plough Unit"
                                 className={`w-full px-3 py-1.5 rounded-xl border bg-surface text-ink font-semibold ${
                                   !card.implementName.trim() ? 'border-warning bg-warning/5' : 'border-line'
                                 }`}
