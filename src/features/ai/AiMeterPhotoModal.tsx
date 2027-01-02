@@ -374,13 +374,17 @@ export const AiMeterPhotoModal: React.FC<AiMeterPhotoModalProps> = ({
   const uploadedPreviews = meterAnalysis?.imagePreviews ?? [];
 
   const catalogCandidates = useMemo(() => {
-    const raw = [
-      selectedCatalogImageUrl,
+    const freshList = [
       ...(assetEnrichment?.catalogImageCandidates || []),
-      ...(meterAnalysis?.catalogImageCandidates || []),
       assetEnrichment?.catalogImageUrl || '',
-      meterAnalysis?.catalogImageUrl || '',
-    ];
+    ].map((u) => (u || '').trim()).filter((u) => u.startsWith('https://'));
+    const raw = freshList.length > 0
+      ? [selectedCatalogImageUrl, ...freshList]
+      : [
+          selectedCatalogImageUrl,
+          ...(meterAnalysis?.catalogImageCandidates || []),
+          meterAnalysis?.catalogImageUrl || '',
+        ];
     return Array.from(new Set(raw.map((u) => (u || '').trim()).filter((u) => u.startsWith('https://')))).slice(0, 4);
   }, [selectedCatalogImageUrl, assetEnrichment, meterAnalysis]);
 

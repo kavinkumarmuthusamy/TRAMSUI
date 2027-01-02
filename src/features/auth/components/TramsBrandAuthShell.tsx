@@ -88,7 +88,7 @@ const HERO_VEHICLES = [
     category: 'Executive & Cab Fleet',
     src: '/assets/trams-cutout-car.png',
     x: 570,
-    y: 560,
+    y: 567,
     width: 500,
     height: 250,
     shadowCx: 818,
@@ -96,6 +96,7 @@ const HERO_VEHICLES = [
     shadowRx: 214,
     bodyShadowRy: 18,
     contactShadowRy: 9,
+    mobileScale: 1.08,
   },
 ] as const;
 
@@ -639,7 +640,7 @@ export const TramsBrandAuthShell: React.FC<TramsBrandAuthShellProps> = ({
               );
             })}
 
-            {/* All 4 public vehicle cutouts mounted eagerly inside SVG (no AnimatePresence SVG bugs) */}
+            {/* All 5 public vehicle cutouts mounted eagerly inside SVG (no AnimatePresence SVG bugs) */}
             <motion.g
               style={{
                 transformOrigin: `${activeVehicle.shadowCx}px ${activeVehicle.shadowCy}px`,
